@@ -92,6 +92,22 @@ test('video player and its menu', async ({ page }) => {
   await check(page, 'player menu')
 })
 
+test('the equalizer and the playback options of Settings, and the playback info of the player', async ({ page }) => {
+  mock = await startMock({ ...everything, styledSubtitle: true })
+  await signIn(page, mock)
+  await page.evaluate(() => (location.hash = '#/settings'))
+  await page.getByRole('tab', { name: 'Playback' }).click()
+  await expect(page.getByRole('combobox', { name: 'Equalizer' })).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Gain at 1 kHz' })).toBeVisible()
+  await check(page, 'settings: playback')
+  await page.goto('/#/play/m0001')
+  await waitPlaying(page)
+  await page.locator('[role=region]').first().focus()
+  await page.keyboard.press('i')
+  await expect(page.getByTestId('playback-info')).toBeVisible()
+  await check(page, 'player with the playback info')
+})
+
 test('music player bar and the full-screen player', async ({ page }) => {
   mock = await startMock(everything)
   await signIn(page, mock)

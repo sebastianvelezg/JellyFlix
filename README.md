@@ -14,7 +14,7 @@ Independent and open source. No accounts, no telemetry, no server of ours: it ta
 [![Docker](https://img.shields.io/badge/docker-ready-2496ed?logo=docker&logoColor=white)](web/README.md#host-it-for-your-devices)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-22c55e.svg)](CONTRIBUTING.md)
 
-[**What's new**](#-whats-new-in-181) ·
+[**What's new**](#-whats-new) ·
 [**A look around**](#-a-look-around) ·
 [**Features**](#-features) ·
 [**Play on…**](#-play-on-another-device) ·
@@ -47,16 +47,31 @@ a banner that mixes movies and series, rows that follow what you are watching, a
 - **Yours to shape.** Backgrounds, accent colours, poster size and the rows of the home page are all your choice, on both apps.
 - **Run your server from it.** Server administrators get tools to scan, fix, edit and manage, right where they watch (web app).
 
-## 🆕 What's new in 1.8.1
+## 🆕 What's new
 
-The first round of what the audit of 1.8.0 left for later. The full list is in the [changelog](CHANGELOG.md).
+The full list is in the [changelog](CHANGELOG.md).
 
-- **The TV speaks five languages** (English, Spanish, Portuguese, French, German), finds your Jellyfin server on the home network by itself and keeps accounts on more than one server.
-- **Accounts on the web too:** keep several accounts in one browser, choose *Who is watching?* when the app opens and lock one with a PIN.
-- **Know before you press Play:** the title page says if this device plays the file as it is or the server will convert it, and why. The TV has a **Trailer** button.
-- **"Continue watching" follows you:** stop a movie on one device and the row on the others updates by itself.
-- **Match** can end without a winner (it shows the three films that came closest) and has a **couch mode** on the TV: one remote, everybody takes a turn, no phones.
-- **Retro TV:** a much easier weekly grid ("cartoons in the morning, films at night", with a map of the week) and the TV opens on the last channel you watched.
+### 2.2.0
+
+More from the modules container, a TV that catches up with the web, and a tidier home page.
+
+- **Wrapped.** Your year or month in watching: hours, movies and episodes, your top genres, series and movies, the titles of each month, and a picture to download and share (made in your browser). Administrators can also see the whole house together.
+- **Ratings from other sites** on every title's page (IMDb, Rotten Tomatoes, Metacritic, Letterboxd, Trakt, TMDb), on the web and on the TV, with your own free TMDb or MDBList key kept in your container.
+- **Library health** for administrators: titles with no cover or no subtitles in your language, duplicates, missing episodes and files most players would convert.
+- **Seerr on the TV:** look up a movie or series, see where it stands and ask for it, with your own Seerr account.
+- **Now on Retro TV:** a row of Home with the channels that are on the air now, a press away from tuning in. And in **Match**, when nobody agrees, *Save them for another night* keeps the finalists in a playlist.
+- **A second subtitle line on the TV** (to read the original and your language at once), **pin collections to Home** and **Continue watching and Next up in one row**, on the web and on the TV.
+- **A diagnostic report** (web and TV) to paste or read out when you ask for help, made on the device and sent nowhere, and a faster-opening TV app.
+
+### 2.0.0
+
+A bigger step: styled subtitles, a music equalizer and a TV that catches up with the web.
+
+- **Styled subtitles keep their style.** `.ass` subtitles (the usual ones in anime) show their colours, positions and fonts on the web and on the TV, instead of plain white text.
+- **A music equalizer** (ten bands, presets and your own curve on the web; presets on the TV) and **even volume** between songs.
+- **Watch together on the TV:** make or join a group on your server's SyncPlay and press play for everybody at once.
+- **Kids mode on the TV, voice search, search in Settings,** and *how much of the season you have watched* on the series page.
+- **Playback info on the web player:** press **I** to see how the file is delivered and why the server converts it.
 
 ## 📸 A look around
 
@@ -209,9 +224,32 @@ Several accounts on one browser or one TV, a *Who is watching?* screen, an optio
 </td>
 <td valign="top">
 
-**Retro TV and Match**
+**Modules (optional)**
 
-Channels made from your own library, with a guide that remembers the last one you watched; and a game to choose what to watch together, on phones or around one remote.
+Retro TV channels made from your own library, Match to choose what to watch together, Seerr to ask for what you do not have, Wrapped, ratings from other sites and a library health report.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**More about each title**
+
+Scores from IMDb, Rotten Tomatoes, Metacritic and others on the title's page (with the optional modules container and a free key of your own).
+
+</td>
+<td valign="top">
+
+**A home page your way**
+
+Pin a collection as a row of its own, put *Continue watching* and *Next up* in one row, show what is on your retro TV channels now, and hide or reorder any row.
+
+</td>
+<td valign="top">
+
+**For when something breaks**
+
+A diagnostic report (version, device, a few settings and the latest errors) that you copy or read out. It is made on your device and sent nowhere, with no server address, name or title in it.
 
 </td>
 </tr>
@@ -234,14 +272,21 @@ Channels made from your own library, with a guide that remembers the last one yo
 | Music videos: folders, repeat the list, play button on the card, mini player | ✅ | — |
 | Subtitle search on your server's plugin, collections that play through | ✅ | ✅ |
 | Gapless music | ✅ (+ crossfade, colours from the cover) | ✅ (no crossfade) |
+| Music equalizer (presets; the web also draws your own curve) and even-volume songs | ✅ | ✅ (presets) |
 | Cinema mode, Up next card with a countdown, visualizer | ✅ | — |
 | Seek-bar pictures, skip intro / credits, chapters, audio and subtitle tracks | ✅ | ✅ |
 | Episodes list in the player, a choice per kind of skippable stretch, converted sound formats | ✅ | ✅ |
-| A second subtitle line, version / audio / subtitle choice before Play, seek-bar labels | ✅ | — |
+| A second subtitle line (another text track at the top) | ✅ | ✅ (not with a styled `.ass` first track) |
+| Version / audio / subtitle choice before Play, seek-bar labels | ✅ | — |
+| Styled `.ass` subtitles keep their colours, positions and fonts | ✅ (fonts included) | ✅ (colours, places and sizes) |
 | Live TV by kind (movies, sports, news…), back to the last channel | ✅ | ✅ |
-| Watch together (SyncPlay) | ✅ | — |
+| Watch together (SyncPlay) | ✅ | ✅ (one title at a time) |
 | Like / dislike a title, titles under the posters, what a Continue watching card does | ✅ | ✅ |
-| Kids mode with a PIN, search in Settings, first-run setup | ✅ | — |
+| Kids mode with a PIN, search in Settings | ✅ | ✅ |
+| Pin collections to Home; Continue watching and Next up in one row | ✅ | ✅ |
+| A diagnostic report to paste or read out | ✅ copy it | ✅ on its own screen |
+| First-run setup | ✅ | — |
+| Voice search | — | ✅ (when the TV has a speech recognizer) |
 | Trailers | ✅ opens the trailer's own site | ✅ plays the ones kept on the server, or opens the YouTube app |
 | Says before Play if it plays as it is or will be converted, and why | ✅ | ✅ (*Plays as*, and the Info panel while playing) |
 | "Continue watching" updates when another device stops | ✅ | ✅ |
@@ -258,7 +303,12 @@ Channels made from your own library, with a guide that remembers the last one yo
 | Plugins page | ✅ run their tasks | ✅ read only |
 | Modules: Retro TV channels (watch, guide, back to the last channel) | ✅ (+ set channels up, with a weekly grid editor) | ✅ opens on the last channel |
 | Modules: Match with friends | ✅ on your phone or one screen; ends without a winner when nobody agrees | ✅ the screen (QR code, plays the winner), or **couch mode** with one remote |
-| Modules: Seerr (look up and request what the library does not have) | ✅ | — |
+| Modules: Match, keep the finalists in a playlist when nobody agrees | ✅ | ✅ |
+| Modules: Now on Retro TV (a row of Home) | ✅ | ✅ |
+| Modules: Seerr (look up and request what the library does not have) | ✅ | ✅ (asks for every season of a series) |
+| Modules: ratings from other sites on a title's page | ✅ | ✅ |
+| Modules: Wrapped (your year or month, a picture to share) | ✅ | — |
+| Modules: Library health (administrators) | ✅ | — |
 | **Administration and the title editor** | ✅ | — |
 | Settings export and import, subtitle files from your device, installable (PWA) | ✅ | — |
 | Plays at the picture's own size, frame-rate matching, Info panel, version picker | — | ✅ |
@@ -271,9 +321,25 @@ Extras that live in a small second container, [`jellyflix-modules`](modules/READ
 - **Retro TV.** Channels made from your own library: a marathon of one anime, Saturdays of Marvel, horror at midnight. Nothing is broadcast and nothing runs while nobody watches: a channel is a schedule, and tuning in plays the title that is on, at the right minute, with the normal player. It has a guide, start over, previous and next program, go live and channel up and down. Administrators set channels up on the web (by hand, with rules, one per genre in one click, or a weekly grid with mornings, afternoons, evenings and late nights); everybody watches, on the web and on the TV, and the TV opens on the last channel you watched.
 - **Match.** Two or more people, each on their own phone and Jellyfin account, swipe the same films; what everybody liked goes on to the next round until one is left, and it plays on the screen. The TV shows a **QR code** and plays the winner. Filter by genre, decade, length and series, and see at the end how much you agreed. If nobody can agree, it shows the three films that came closest. On the TV there is also a **couch mode**: two to six people share one remote and take turns, with no phones.
 
-- **Seerr** (off unless you turn it on). Look up movies and series your library does not have and ask for them, as yourself: your own Seerr account's permissions and quota apply. It is also offered from the search of the library ("Search “…” in Seerr"), apart from the results. Needs Seerr 3.3 or later.
+  - **Now on Retro TV** is a row of Home (web and TV) with the channels that are on the air now, each a button that tunes in.
+  - If nobody agrees, **Save them for another night** keeps the films that came closest in a Jellyfin playlist of yours, which the others of the room can see.
+- **Seerr** (off unless you turn it on). Look up movies and series your library does not have and ask for them, as yourself: your own Seerr account's permissions and quota apply. On the web it is also offered from the search of the library ("Search “…” in Seerr"); on the TV it has its own page, with your requests. Needs Seerr 3.3 or later.
+- **Ratings** (off unless you give it a key). The scores that IMDb, Rotten Tomatoes, Metacritic, Letterboxd, Trakt and TMDb give a title, shown on its page on the web and on the TV. The key of TMDb or of MDBList (both free) stays in your container, a score is asked once a day per title, and nothing is asked without a key.
+- **Wrapped** (off unless you turn it on; web). Your year or month in watching, with a picture to download. Administrators can see everybody together. Jellyfin keeps only the last time you played a title, so a title counts in the period it was last played, and its hours once.
+- **Library health** (off unless you turn it on; web, administrators only, read-only). Reads the library and lists what needs a look: no cover, no subtitles in your language, duplicates, missing episodes and files most players would convert (a guess from the codecs).
 
-Set it up in the [modules README](modules/README.md) (one `docker compose up`), then point the web image at it with `JELLYFLIX_MODULES_URL` or the TV at it in **Settings → Modules**. More modules are planned.
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/web-modules.jpg" alt="Jellyflix Web: the Modules page with Retro TV, Match, Seerr, Wrapped and Library health as cards"><br><sub><b>Modules:</b> each module that the container has turned on is a card; one that waits for setup says what it needs.</sub></td>
+<td width="50%"><img src="docs/screenshots/web-wrapped.jpg" alt="Jellyflix Web: Wrapped, a year in watching with hours, top genres, series and movies and titles per month"><br><sub><b>Wrapped:</b> your year or month, with a picture to share.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/web-health.jpg" alt="Jellyflix Web: Library health, with titles with no cover, no subtitles in your language and duplicates"><br><sub><b>Library health:</b> what needs a look, one click from the title.</sub></td>
+<td><img src="docs/screenshots/web-now-on-tv.jpg" alt="Jellyflix Web: Home with the row Now on Retro TV, six channels and what is on each"><br><sub><b>Now on Retro TV:</b> the channels on the air, a click from tuning in.</sub></td>
+</tr>
+</table>
+
+Set it up in the [modules README](modules/README.md) (one `docker compose up`), then point the web image at it with `JELLYFLIX_MODULES_URL` or the TV at it in **Settings → Modules**.
 
 ## 📡 Play on another device
 
@@ -295,13 +361,16 @@ Settings → **Appearance**, in both apps. The choices stay on the device; the w
 - **Accent colours:** eight presets, and on the web any colour you pick. Text on the accent is adjusted automatically so it stays readable, and every preset is tested for WCAG contrast on every background.
 - **The top menu:** icons and names, only icons or only names (with both, the names give way to the icons when they do not fit), the order of the buttons and which ones show. Home always stays.
 - **Poster size:** compact, comfortable or large; rows and grids fit one more or one fewer column. On the web also the interface size, the space between rows and the banner height.
-- **Your Home page:** the banner and every row on or off, in the order you want (Discover, Continue watching, Next up, Watch later, playlists, favorites, New since your last visit, Coming up, the latest movies, collections, new series, new anime, new music videos, new books, new music…).
+- **Your Home page:** the banner and every row on or off, in the order you want (Discover, Continue watching, Next up, Watch later, playlists, favorites, New since your last visit, Coming up, Now on Retro TV, the latest movies, collections, the collections you pinned, new series, new anime, new music videos, new books, new music…). Continue watching and Next up can share one row.
 - **Take it with you:** back your look up on your own Jellyfin server and load it on another device (a button, nothing automatic); the web app can also export and import all its settings as a file.
 
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/web-appearance.jpg" alt="Web: Settings, Appearance"></td>
 <td width="50%"><img src="docs/screenshots/tv-appearance.jpg" alt="TV: Settings, Appearance"></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/web-home-rows.jpg" alt="Web: Settings, Appearance, the rows of Home with Continue watching and Next up in one row, Now on Retro TV and Pinned collections"><br><sub><b>Your Home:</b> every row on or off and in your order, with <i>Continue watching and Next up</i> in one row if you like.</sub></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/web-layout.jpg" alt="Web: Settings, Appearance, Layout chosen from drawn cards, and the menu buttons"></td>
@@ -457,7 +526,7 @@ Prebuilt downloads (a web bundle, a Docker image and a TV APK) are attached to e
 
 These are rules of the project, not just how it behaves today. A contribution that breaks one will not be merged.
 
-- **Talks only to servers you run.** Your Jellyfin server and, if you choose to install it, your own [modules container](modules/README.md). No analytics, no crash reporting, no ads, no third-party calls unless *you* turn on something that needs one.
+- **Talks only to servers you run.** Your Jellyfin server and, if you choose to install it, your own [modules container](modules/README.md). No analytics, no crash reporting, no ads, no third-party calls unless *you* turn on something that needs one. Today those are three, all optional: the ratings module asks TMDb or MDBList for scores (with your own key, kept in the container), the Seerr module talks to your own Seerr, and Seerr's search pictures come from TMDb's picture server (so it sees the address of the device that shows them).
 - **No credentials or server addresses in the source.** Your password is sent once to your server and never stored; only a revocable session token is kept.
 - **No backend of ours.** The web app is static files and the TV app is a single APK. There is nothing to sign up for.
 - **Your server does the heavy lifting.** The apps never transcode.
@@ -474,7 +543,7 @@ No. Jellyflix is an independent client. "Jellyfin" is the name of the media serv
 <details>
 <summary><b>Does it need an admin account or an API key?</b></summary>
 
-No. A normal Jellyfin user is enough. An administrator additionally gets the administration tools, the plugins page and the Playback Reporting data; nothing else requires it.
+No. A normal Jellyfin user is enough. An administrator additionally gets the administration tools, the plugins page, the Playback Reporting data and, with the modules container, Library health and the household view of Wrapped. Match for phones needs the container to have an API key; nothing else requires one.
 </details>
 
 <details>
@@ -527,15 +596,15 @@ No, only Jellyfin.
 
 ## 🛣️ What could come next
 
-Jellyflix 1.8 is complete for daily use. Ideas, in no particular order, and where a contribution would help most:
+Jellyflix is complete for daily use. Ideas, in no particular order, and where a contribution would help most:
 
-- **Modules:** a yearly **Wrapped** of what you watched, a library health report for administrators, a "YouTube without YouTube" module; see the [module plan](docs/MODULES-PLAN.md).
-- **Playback:** styled `.ass` subtitles on the TV, casting to Chromecast and AirPlay from the web, recording and timers for live TV, watch together on the TV app.
+- **Modules:** Wrapped and Library health on the TV, an exact Wrapped for those who run the Playback Reporting plugin, and a "YouTube without YouTube" module; see the [module plan](docs/MODULES-PLAN.md).
+- **Playback:** casting to Chromecast and AirPlay from the web, recording and timers for live TV.
 - **Books:** a reader for the TV app, Mobi and RAR comics.
 - **Reach:** a mobile app with downloads, Fire TV, a public demo of the web app.
 - **Quality:** a mock server the TV app can use, and testing on more physical TVs (HDR, 4K and frame-rate switching vary a lot between models).
 
-The plan for the 1.9 and 2.0 releases, with what is built and what is waiting, is in [docs/PLAN-1.9.md](docs/PLAN-1.9.md).
+What each release did and what is left is written down in the plans: [2.0](docs/PLAN-2.0.md), [2.1](docs/PLAN-2.1.md) and [2.2](docs/PLAN-2.2.md).
 
 Have an idea? [Open an issue](https://github.com/sebastianvelezg/JellyFlix/issues/new/choose).
 
@@ -553,7 +622,8 @@ Reports from different servers, libraries, browsers and TVs are very welcome. If
 | [web/README.md](web/README.md) | Jellyflix Web: every feature, hosting step by step, the security model, administration, plugins, architecture and testing |
 | [tv/README.md](tv/README.md) | Jellyflix TV: every feature, the remote control, installing it on a TV, how it is built, testing and compatibility |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, tests, the rules of the project, adding a language |
-| [modules/README.md](modules/README.md) | The optional modules container (Retro TV channels, Match, Seerr): how to run it and how Jellyflix finds it |
+| [modules/README.md](modules/README.md) | The optional modules container (Retro TV, Match, Seerr, Ratings, Library health, Wrapped): how to run it, its settings and how Jellyflix finds it |
+| [docs/](docs/) | The plans and audits of each release, the module guides ([Retro TV](docs/MODULE-CHANNELS.md), [Seerr](docs/MODULE-SEERR.md)) and the roadmap |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 
 Project files: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURITY.md) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) · [LICENSE](LICENSE)
@@ -564,8 +634,8 @@ Project files: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SECURITY.md](SECURIT
 JellyFlix/
 ├── web/        Jellyflix Web: React + TypeScript + Vite, Dockerfile, tests (Vitest, Playwright) and a mock Jellyfin server
 ├── tv/         Jellyflix TV: Kotlin + Jetpack Compose for TV + Media3, JVM unit tests
-├── modules/    The optional modules container (Retro TV, Match, Seerr): Node 24, no dependencies, SQLite, tests
-├── docs/       The screenshots used by the READMEs and the plan of the modules
+├── modules/    The optional modules container (Retro TV, Match, Seerr, Ratings, Library health, Wrapped): Node 24, no dependencies, SQLite, tests
+├── docs/       The screenshots used by the READMEs, the plans and audits of each release, and the module guides
 ├── branding/   Logo, wordmark and the scripts that make every icon and the README images
 └── .github/    CI, the release workflow, issue and pull request templates
 ```

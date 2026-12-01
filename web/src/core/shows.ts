@@ -29,6 +29,17 @@ export interface Season {
   unwatchedCount?: number
 }
 
+/**
+ * How much of a season has been watched, from the counts the server gives (null when it gave none or the season is empty).
+ * `complete` is true when nothing is left to watch.
+ */
+export function seasonProgress(season: Pick<Season, 'episodeCount' | 'unwatchedCount'>): { watched: number; total: number; complete: boolean } | null {
+  const { episodeCount: total, unwatchedCount: unwatched } = season
+  if (total === undefined || unwatched === undefined || total <= 0) return null
+  const left = Math.min(total, Math.max(0, unwatched))
+  return { watched: total - left, total, complete: left === 0 }
+}
+
 /** Fields episode lists need beyond the defaults (the description, and the still's aspect ratio). */
 const EPISODE_FIELDS = [ItemFields.Overview, ItemFields.PrimaryImageAspectRatio]
 

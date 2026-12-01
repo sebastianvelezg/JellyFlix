@@ -353,6 +353,12 @@ fun PinTaskScreen(vm: AppViewModel, task: app.jellyflix.tv.PinTask) {
                                         if (task == app.jellyflix.tv.PinTask.Remove) {
                                             vm.setPin(profile.id, null)
                                             vm.endPinTask()
+                                        } else if (task == app.jellyflix.tv.PinTask.KidsOff) {
+                                            vm.kids.turnOff()
+                                            vm.endPinTask()
+                                        } else if (task == app.jellyflix.tv.PinTask.Switch) {
+                                            vm.endPinTask()
+                                            vm.switchProfile()
                                         } else {
                                             step = Step.New
                                         }

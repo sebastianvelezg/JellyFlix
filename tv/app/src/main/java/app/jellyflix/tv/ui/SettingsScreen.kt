@@ -21,6 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.platform.LocalContext
+import app.jellyflix.tv.data.settingsMatches
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +60,7 @@ import app.jellyflix.tv.R
 import app.jellyflix.tv.data.ACCENTS
 import app.jellyflix.tv.data.CANVASES
 import app.jellyflix.tv.data.AudioFormat
+import app.jellyflix.tv.data.EqPreset
 import app.jellyflix.tv.data.FrameRateMode
 import app.jellyflix.tv.data.SkipAction
 import app.jellyflix.tv.data.HomeRow
@@ -103,6 +108,7 @@ fun SettingsScreen(vm: AppViewModel) {
     var tab by remember { mutableStateOf(SettingsTab.Playback) }
     // The first control of the open tab: where Down from the tabs goes.
     val firstControl = remember { FocusRequester() }
+    var finding by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 8.dp),
@@ -119,6 +125,11 @@ fun SettingsScreen(vm: AppViewModel) {
                         .then(if (tab == entry) Modifier.focusRequester(vm.contentEntry) else Modifier),
                 )
             }
+            Pill(stringResource(R.string.settings_search), onClick = { finding = !finding }, selected = finding)
+        }
+        if (finding) {
+            SettingsFinder(onPick = { picked -> tab = picked; finding = false })
+            return@Column
         }
         when (tab) {
             SettingsTab.Playback -> PlaybackTab(vm, firstControl)
@@ -128,6 +139,69 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingsTab.Plugins -> PluginsTab(vm, firstControl)
             SettingsTab.Modules -> ModulesTab(vm, firstControl)
             SettingsTab.Account -> AccountTab(vm, firstControl)
+        }
+    }
+}
+
+/** What the search of Settings can find: the tab each setting is in and its label. */
+private val SETTINGS_INDEX: List<Pair<SettingsTab, Int>> = listOf(
+    SettingsTab.Playback to R.string.settings_autoplay_next,
+    SettingsTab.Playback to R.string.settings_still,
+    SettingsTab.Playback to R.string.settings_skip_intro,
+    SettingsTab.Playback to R.string.settings_skip_recap,
+    SettingsTab.Playback to R.string.settings_skip_credits,
+    SettingsTab.Playback to R.string.settings_skip_preview,
+    SettingsTab.Playback to R.string.settings_next_up,
+    SettingsTab.Playback to R.string.settings_quality,
+    SettingsTab.Playback to R.string.settings_direct_only,
+    SettingsTab.Playback to R.string.settings_eq,
+    SettingsTab.Playback to R.string.settings_leveling,
+    SettingsTab.Playback to R.string.settings_convert_audio,
+    SettingsTab.Playback to R.string.settings_frame_rate,
+    SettingsTab.Subtitles to R.string.settings_sub_size,
+    SettingsTab.Subtitles to R.string.settings_sub_color,
+    SettingsTab.Subtitles to R.string.settings_sub_background,
+    SettingsTab.Subtitles to R.string.settings_sub_position,
+    SettingsTab.Subtitles to R.string.settings_sub_styled,
+    SettingsTab.Display to R.string.settings_text_size,
+    SettingsTab.Display to R.string.settings_margin,
+    SettingsTab.Display to R.string.settings_screensaver,
+    SettingsTab.Display to R.string.settings_screensaver_source,
+    SettingsTab.Display to R.string.settings_screensaver_rating,
+    SettingsTab.Appearance to R.string.appearance_card_titles,
+    SettingsTab.Appearance to R.string.appearance_top_menu,
+    SettingsTab.Appearance to R.string.appearance_home,
+    SettingsTab.Appearance to R.string.sync_title,
+    SettingsTab.Appearance to R.string.backup_title,
+    SettingsTab.Account to R.string.settings_profiles,
+    SettingsTab.Account to R.string.settings_set_pin,
+    SettingsTab.Account to R.string.kids_title,
+    SettingsTab.Account to R.string.settings_ask_who,
+    SettingsTab.Account to R.string.settings_hidden_open,
+    SettingsTab.Account to R.string.stats_open,
+    SettingsTab.Account to R.string.settings_storage,
+)
+
+/** A box to type what you look for in Settings, and the settings it matches; choosing one opens its tab. */
+@Composable
+private fun SettingsFinder(onPick: (SettingsTab) -> Unit) {
+    val labels = SETTINGS_INDEX.map { stringResource(it.second) }
+    var text by remember { mutableStateOf("") }
+    val found = settingsMatches(text, labels)
+    val entry = remember { FocusRequester() }
+    LaunchedEffect(Unit) { entry.requestFocus() }
+    androidx.compose.material3.OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { androidx.compose.material3.Text(stringResource(R.string.settings_search)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().focusRequester(entry),
+    )
+    if (text.isNotBlank() && found.isEmpty()) Text(stringResource(R.string.settings_search_none), fontSize = 16.sp, color = Palette.TextDim)
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(found.size) { i ->
+            val (tab, _) = SETTINGS_INDEX[found[i]]
+            Pill("${stringResource(tab.label)} · ${labels[found[i]]}", onClick = { onPick(tab) })
         }
     }
 }
@@ -174,6 +248,16 @@ private fun PlaybackTab(vm: AppViewModel, first: FocusRequester) {
         )
         Toggle(stringResource(R.string.settings_direct_only), s.directOnly) { vm.updateSettings { it.copy(directOnly = !it.directOnly) } }
         Note(stringResource(R.string.settings_direct_only_note))
+
+        Choice(
+            title = stringResource(R.string.settings_eq),
+            options = EqPreset.entries.map { stringResource(it.label) },
+            selected = s.eq.ordinal,
+            onSelect = { i -> vm.updateSettings { it.copy(eq = EqPreset.entries[i]) } },
+            note = stringResource(R.string.settings_eq_note),
+        )
+        Toggle(stringResource(R.string.settings_leveling), s.volumeLeveling) { vm.updateSettings { it.copy(volumeLeveling = !it.volumeLeveling) } }
+        Note(stringResource(R.string.settings_leveling_note))
 
         Text(stringResource(R.string.settings_convert_audio), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp))
         AudioFormat.entries.forEach { format ->
@@ -235,6 +319,8 @@ private fun SubtitlesTab(vm: AppViewModel, first: FocusRequester) {
             onSelect = { i -> vm.updateSettings { it.copy(subtitlePosition = SubtitlePosition.entries[i]) } },
             note = stringResource(R.string.settings_sub_note),
         )
+        Toggle(stringResource(R.string.settings_sub_styled), s.styledSubtitles) { vm.updateSettings { it.copy(styledSubtitles = !it.styledSubtitles) } }
+        Note(stringResource(R.string.settings_sub_styled_note))
     }
 }
 
@@ -387,6 +473,7 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
 
         SectionTitle(stringResource(R.string.appearance_home), Modifier.padding(top = 12.dp), inset = false)
         Toggle(stringResource(R.string.appearance_banner), look.home.banner) { vm.updateHome { it.copy(banner = !it.banner) } }
+        Toggle(stringResource(R.string.appearance_merge_continue), look.home.mergeContinue) { vm.updateHome { it.copy(mergeContinue = !it.mergeContinue) } }
         Note(stringResource(R.string.appearance_rows_note))
         look.home.order.forEach { row ->
             key(row) {
@@ -398,11 +485,14 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
             }
         }
         Pill(stringResource(R.string.appearance_restore_order), onClick = { vm.updateHome { it.copy(order = HomeRow.entries) } })
+        if (look.home.pinned.isNotEmpty()) {
+            Pill(stringResource(R.string.appearance_unpin_all, look.home.pinned.size), onClick = { vm.updateHome { it.copy(pinned = emptyList()) } })
+        }
 
         SectionTitle(stringResource(R.string.sync_title), Modifier.padding(top = 12.dp), inset = false)
         Note(stringResource(R.string.sync_note))
-        val sync = vm.syncStatus
-        Toggle(stringResource(R.string.sync_toggle), sync.enabled) { if (sync.enabled) vm.stopSync() else vm.startSync() }
+        val sync = vm.prefsSync.status
+        Toggle(stringResource(R.string.sync_toggle), sync.enabled) { if (sync.enabled) vm.prefsSync.stop() else vm.prefsSync.start() }
         if (sync.enabled) {
             val report = sync.report
             Note(
@@ -413,7 +503,7 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
                     else -> stringResource(R.string.sync_never)
                 },
             )
-            Pill(stringResource(R.string.sync_now), onClick = vm::syncNow)
+            Pill(stringResource(R.string.sync_now), onClick = vm.prefsSync::now)
         }
 
         SectionTitle(stringResource(R.string.backup_title), Modifier.padding(top = 12.dp), inset = false)
@@ -566,19 +656,37 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
         // Accounts of this TV: switch, add, a PIN for this one, and forgetting it (twice: the remote's OK is easy to press by accident).
         SectionTitle(stringResource(R.string.settings_profiles), Modifier.padding(top = 14.dp), inset = false)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Pill(stringResource(R.string.settings_switch_profile), onClick = vm::switchProfile, modifier = Modifier.focusRequester(first))
+            Pill(stringResource(R.string.settings_switch_profile), onClick = vm::requestSwitchProfile, modifier = Modifier.focusRequester(first))
             if (vm.profiles.canAdd) Pill(stringResource(R.string.settings_add_account), onClick = vm::addAccount)
         }
         val mine = vm.profiles.active
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
             if (mine?.hasPin == true) {
                 Pill(stringResource(R.string.settings_change_pin), onClick = { vm.startPinTask(PinTask.Change) })
-                Pill(stringResource(R.string.settings_remove_pin), onClick = { vm.startPinTask(PinTask.Remove) })
+                if (!vm.kids.on) Pill(stringResource(R.string.settings_remove_pin), onClick = { vm.startPinTask(PinTask.Remove) })
             } else {
                 Pill(stringResource(R.string.settings_set_pin), onClick = { vm.startPinTask(PinTask.Create) })
             }
         }
         Note(stringResource(R.string.pin_note))
+
+        // Kids mode: this account shows nothing above a chosen age rating, and a PIN is needed to turn it off.
+        SectionTitle(stringResource(R.string.kids_title), Modifier.padding(top = 14.dp), inset = false)
+        LaunchedEffect(Unit) { vm.kids.loadChoices() }
+        val kidsOn = vm.kids.rating
+        if (kidsOn == null) {
+            if (vm.kids.choices.isNotEmpty()) {
+                Text(stringResource(R.string.kids_pick), fontSize = 14.sp, color = Palette.TextDim)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    vm.kids.choices.forEach { rating -> Pill(rating, onClick = { vm.kids.turnOn(rating) }) }
+                }
+            }
+        } else {
+            Text(stringResource(R.string.kids_on, kidsOn), fontSize = 16.sp, color = Color.White)
+            Pill(stringResource(R.string.kids_turn_off), onClick = { vm.startPinTask(PinTask.KidsOff) })
+        }
+        vm.kids.error?.let { Text(stringResource(it), fontSize = 14.sp, color = Palette.TextDim) }
+        Note(stringResource(R.string.kids_note))
         if (vm.profiles.profiles.size >= 2) {
             Toggle(stringResource(R.string.settings_ask_who), vm.askWhoAtStart, Modifier) { vm.updateAskWhoAtStart(!vm.askWhoAtStart) }
         }
@@ -591,6 +699,11 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
 
         Pill(stringResource(R.string.settings_hidden_open), onClick = vm::openHiddenList, modifier = Modifier.padding(top = 18.dp))
         Text(stringResource(R.string.settings_hidden_note), fontSize = 13.sp, color = Palette.TextDim)
+
+        var showReport by remember { mutableStateOf(false) }
+        Pill(stringResource(R.string.settings_diagnostics), onClick = { showReport = true }, modifier = Modifier.padding(top = 18.dp))
+        Text(stringResource(R.string.settings_diagnostics_note), fontSize = 13.sp, color = Palette.TextDim)
+        if (showReport) DiagnosticsDialog(vm) { showReport = false }
 
         Pill(stringResource(R.string.stats_open), onClick = vm::openStats, modifier = Modifier.padding(top = 18.dp))
         Text(stringResource(R.string.stats_open_note), fontSize = 13.sp, color = Palette.TextDim)

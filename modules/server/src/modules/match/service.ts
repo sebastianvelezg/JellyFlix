@@ -1,4 +1,4 @@
-import type { MatchCard, MatchCreateRequest, MatchFilters, MatchLength, MatchOptions, MatchRoomSummary, MatchRoomView, MatchVote } from '../../../../contract/index.ts'
+import type { MatchCard, MatchCreateRequest, MatchFilters, MatchLength, MatchOptions, MatchRoomSummary, MatchRoomView, MatchSavedPlaylist, MatchVote } from '../../../../contract/index.ts'
 import { transaction, type Db } from '../../db/db.ts'
 import { HttpError, type AuthUser } from '../../http/router.ts'
 import type { JellyfinClient } from '../../jellyfin/client.ts'
@@ -79,6 +79,8 @@ export interface MatchService {
   again(user: AuthUser, id: string, now: number): Promise<MatchRoomView>
   /** The host gives up on agreeing: the Match ends and shows the films that came closest. */
   end(user: AuthUser, id: string, now: number): MatchRoomView
+  /** After a Match without agreement: the finalists go to a Jellyfin playlist of the person's, "for another night" (asked twice, it is the same one). */
+  saveFinalists(user: AuthUser, id: string, now: number): Promise<MatchSavedPlaylist>
   leave(user: AuthUser, id: string, now: number): void
 }
 
@@ -240,6 +242,34 @@ export function createMatchService(db: Db, jellyfin: JellyfinClient): MatchServi
     return viewFor(next, viewer, version)
   }
 
+  /** Makes the playlist of a person's finalists (or says which one it already is). */
+  async function saveOnce(user: AuthUser, id: string, now: number): Promise<MatchSavedPlaylist> {
+    const { room } = load(id)
+    if (!takesPart(room, user.id)) throw new HttpError(403, 'You are not in this room.')
+    if (room.phase !== 'done' || room.winnerBy !== 'none' || !room.finalists?.length) throw new HttpError(409, 'There are no finalists to save.')
+    const already = room.saved?.[user.id]
+    if (already) return already
+    const day = new Date(now * 1000).toISOString().slice(0, 10)
+    // The people of the room (real accounts, not the seats of a couch Match) can see the playlist, and only its maker can change it.
+    const others = room.members.filter((m) => m.id !== user.id && !isSeat(m.id)).map((m) => ({ UserId: m.id, CanEdit: false }))
+    const made = await jellyfin.post<{ Id?: string }>('/Playlists', user.token, {
+      Name: `Match ${day}`,
+      Ids: room.finalists.map((c) => c.id),
+      UserId: user.id,
+      MediaType: 'Video',
+      IsPublic: false,
+      ...(others.length ? { Users: others } : {}),
+    })
+    if (typeof made?.Id !== 'string' || !/^[A-Za-z0-9-]{4,64}$/.test(made.Id)) throw new HttpError(502, 'Jellyfin did not say which playlist it made.')
+    const saved: MatchSavedPlaylist = { playlistId: made.Id, name: `Match ${day}` }
+    // The room may have changed while Jellyfin answered: what was saved is added to the latest.
+    const { room: latest } = load(id)
+    save({ ...latest, saved: { ...(latest.saved ?? {}), [user.id]: saved } }, now)
+    return saved
+  }
+
+  const saving = new Map<string, Promise<MatchSavedPlaylist>>()
+
   const guard = <T>(work: () => T): T => {
     try {
       return work()
@@ -353,6 +383,16 @@ export function createMatchService(db: Db, jellyfin: JellyfinClient): MatchServi
       const next = restart(latest, shuffled(fresh, seededRandom(hashSeed(`${id}:${now}`))))
       const version = save(next, now)
       return viewFor(next, user.id, version)
+    },
+
+    saveFinalists(user, id, now) {
+      // A second tap while the first is still being made waits for it, so one person never makes two playlists.
+      const key = `${id}|${user.id}`
+      const going = saving.get(key)
+      if (going) return going
+      const job = saveOnce(user, id, now).finally(() => saving.delete(key))
+      saving.set(key, job)
+      return job
     },
 
     end(user, id, now) {

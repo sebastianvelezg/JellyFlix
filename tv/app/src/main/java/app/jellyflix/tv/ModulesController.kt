@@ -6,6 +6,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.jellyflix.tv.data.ChannelPending
+import app.jellyflix.tv.data.PENDING_SAVE_EVERY_MS
+import app.jellyflix.tv.data.PendingRestore
+import app.jellyflix.tv.data.ratings
 import app.jellyflix.tv.data.ChannelWindow
 import app.jellyflix.tv.data.JOIN_NOTICE_SECONDS
 import app.jellyflix.tv.data.JellyfinRepository
@@ -37,7 +41,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /** The pages of the Modules section. */
-enum class ModulesPage { Home, Channels, Match }
+enum class ModulesPage { Home, Channels, Match, Seerr }
 
 /** What a retro TV channel being watched shows over the picture for a moment: what is on, what is next, and (joining late) how far in. */
 class ChannelOsdState(val key: Long, val now: ModuleProgram, val next: ModuleProgram?, val joinedMinute: Int?)
@@ -59,6 +63,8 @@ class ChannelViewing(val id: String, val number: Int, val name: String, val colo
     var resumeMs: Long = 0
     var runtimeMs: Long = 0
     var lastPositionMs: Long = 0
+    /** When (ms since the epoch) the place being watched was last written down. */
+    var lastNotedAt: Long = 0
 
     val current: ModuleProgram? get() = programs.firstOrNull { it.start == currentStart }
     val upNext: ModuleProgram? get() = programs.firstOrNull { it.start > currentStart }
@@ -127,6 +133,32 @@ class ModulesController(
 
     val ready: ModulesGate.Ready? get() = gate as? ModulesGate.Ready
 
+    /** Seerr: only offered while the container says its Seerr module is ready (it also lists modules that still wait for setup). */
+    val seerrReady: Boolean get() = ready?.readyModules?.contains("seerr") == true
+    val seerr = SeerrController(
+        launch = launch,
+        client = { ready?.client },
+        fail = fail,
+        notify = notify,
+        str = str,
+        openItem = openById,
+    )
+
+    /** Scores from other sites for a title (empty without the ratings module, without a TMDb id, or when the sites do not answer). */
+    suspend fun ratingsFor(type: String, tmdbId: Int): List<app.jellyflix.tv.data.ExternalRating> {
+        val c = ready?.takeIf { it.readyModules.contains("ratings") }?.client ?: return emptyList()
+        return runCatching { io { c.ratings(type, tmdbId) } }.getOrDefault(emptyList())
+    }
+
+    /** The retro TV channels can be shown on Home (the container lists modules that still wait for setup too). */
+    val channelsReady: Boolean get() = ready?.readyModules?.contains("channels") == true
+
+    fun openSeerr() {
+        if (!seerrReady) return
+        page = ModulesPage.Seerr
+        seerr.opened()
+    }
+
     /** The addresses chosen in Settings (kept on this device). */
     var address by mutableStateOf(store.modulesAddress)
         private set
@@ -143,6 +175,7 @@ class ModulesController(
     /** Asks the container once whether it is there. With no address it does nothing at all. */
     fun start() {
         val s = session() ?: return
+        restoreLeftOver()
         if (normalizeModulesAddress(address) == null) {
             gate = ModulesGate.Absent
             return
@@ -189,6 +222,7 @@ class ModulesController(
             match.setup = false
             return true
         }
+        if (page == ModulesPage.Seerr && seerr.back()) return true
         if (page != ModulesPage.Home) {
             page = ModulesPage.Home
             return true
@@ -301,6 +335,9 @@ class ModulesController(
         view.resumeMs = item.resumeMs
         view.runtimeMs = program.runtime * 1000
         view.lastPositionMs = 0
+        // Written down at once: if the TV dies before the place is put back, the next time the account is opened does it.
+        view.lastNotedAt = 0
+        updatePending { ChannelPending.mark(it, s.userId, item.id.toString(), item.resumeMs, program.runtime * 1000, System.currentTimeMillis()) }
         val seek = seekSeconds
         view.osd = ChannelOsdState(
             key = program.start,
@@ -455,6 +492,7 @@ class ModulesController(
             onAllChannels = { leavePlayer() },
             onTick = { position, duration ->
                 view.lastPositionMs = position
+                noteWatched(view)
                 prepareAhead(view, position, duration)
             },
             loadGuide = ::loadGuide,
@@ -480,10 +518,40 @@ class ModulesController(
         val played = view.lastPositionMs
         val runtime = view.runtimeMs
         val before = view.resumeMs
-        if (runtime > 0 && played.toDouble() / runtime >= 0.9) return
         launch {
             delay(1500)
-            runCatching { io { repo.setResumePosition(s, id, before * 10_000) } }
+            // Only what the channel itself left is put back: progress made on another device meanwhile stays. Whatever the answer, the entry is done.
+            runCatching { io { repo.restoreResumePosition(s, id, before, played, runtime) } }
+            updatePending { ChannelPending.done(it, s.userId, id.toString()) }
+        }
+    }
+
+    /** The place being watched is written down every few seconds (a full write on each tick of the player would be too much). */
+    private fun noteWatched(view: ChannelViewing) {
+        val s = session() ?: return
+        val id = view.itemId ?: return
+        val now = System.currentTimeMillis()
+        if (now - view.lastNotedAt < PENDING_SAVE_EVERY_MS) return
+        view.lastNotedAt = now
+        updatePending { ChannelPending.note(it, s.userId, id.toString(), view.lastPositionMs, now) }
+    }
+
+    private fun updatePending(change: (Map<String, PendingRestore>) -> Map<String, PendingRestore>) {
+        synchronized(pendingLock) { store.channelPending = ChannelPending.encode(change(ChannelPending.decode(store.channelPending))) }
+    }
+
+    private val pendingLock = Any()
+
+    /** An account was opened: the places that an earlier run left moved (the TV died while a channel played) are put back now. */
+    fun restoreLeftOver() {
+        val s = session() ?: return
+        val due = ChannelPending.due(ChannelPending.decode(store.channelPending), s.userId, System.currentTimeMillis())
+        if (due.isEmpty()) return
+        launch {
+            for (entry in due) {
+                runCatching { io { repo.restoreResumePosition(s, java.util.UUID.fromString(entry.itemId), entry.resumeMs, entry.playedMs, entry.runtimeMs) } }
+                updatePending { ChannelPending.done(it, entry.userId, entry.itemId) }
+            }
         }
     }
 
@@ -585,6 +653,11 @@ class ModulesController(
     fun startSwiping() = roomAction { client, room -> client.startMatch(room.id) }
     fun anotherRound() = roomAction { client, room -> client.playAgain(room.id) }
     fun endWithoutAgreement() = roomAction { client, room -> client.endMatch(room.id) }
+    /** Keeps the finalists in a Jellyfin playlist "for another night", then reads the room again so it says where they went. */
+    fun saveFinalists() = roomAction { client, room ->
+        client.saveFinalists(room.id)
+        client.readRoom(room.id, null) ?: room
+    }
 
     /** A finalist of a Match that ended without agreement: a film plays, a series opens. */
     fun playFinalist(card: MatchCard) {

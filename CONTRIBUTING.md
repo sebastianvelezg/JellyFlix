@@ -96,3 +96,21 @@ Each app's README has its features, how to host or install it, its architecture 
 ## Licence
 
 By contributing you agree that your contribution is licensed under the project's [MIT License](LICENSE).
+
+### The modules container
+
+```bash
+cd modules
+npm install
+npm test             # Node's own test runner, against a fake Jellyfin, Seerr and ratings sites
+npm run typecheck
+npm run contract:sync # copies the contract to the web app (CI fails when the copy is stale)
+```
+
+A new module is one folder under `modules/server/src/modules/<name>/` (a service, its routes and, for anything that reads or parses what a person sends, checks before it is used), one entry in the registry of `modules/server/src/app.ts`, its id and revision in `modules/contract/index.ts`, and tests that use the fakes in `modules/server/test/`. A module that talks to another site keeps its key in the container, reads a bounded answer, follows no redirect and says nothing of the site's own words in an error. Say in the pull request how it was tried against a real server, or that it was not.
+
+## Keeping the files small and the versions equal
+
+- `AppViewModel.kt` (TV) and `JellyfinRepository.kt` have a ceiling on their length, checked by a test. A new area of the TV gets a controller or a class of its own (see `LiveTvController`, `SyncPlayController`, `KidsController`, `PrefsSyncController`, `SecondSubtitleController`, `SeerrController`; the server's Watch together calls live in `SyncPlayApi`); the ceiling is lowered when something is taken out and never raised.
+- A new web dependency (or a new dependency of one) has to pass `node tools/check-dependencies.mjs`: a licence that fits MIT and no install script. If it does not, replace it or review it on purpose in `tools/dependency-review.json`, with the reason.
+- Web and TV are released together: `node tools/check-version.mjs` must pass (the version in `web/package.json`, the lockfile, `tv/app/build.gradle.kts` and the newest entry of `CHANGELOG.md` are the same one).

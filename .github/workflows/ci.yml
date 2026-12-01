@@ -27,6 +27,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      # Web and TV are released together: their version, the lockfile's and the changelog's must be the same (tools/check-version.mjs).
+      - run: node --test ../tools/check-version.test.mjs && node ../tools/check-version.mjs
+      # What the web app ships: licences the MIT licence can carry and no install scripts, from the lockfile (tools/check-dependencies.mjs).
+      # A new dependency, or a new dependency of one, that is not reviewed in tools/dependency-review.json fails here.
+      - run: node --test ../tools/check-dependencies.test.mjs && node ../tools/check-dependencies.mjs
       - run: npm run typecheck
       - run: npm run lint
       - run: npx vitest run
@@ -120,3 +125,75 @@ jobs:
       # The release build is made here too (with the debug key, which is enough): it is the one that goes through R8, and a shrinking
       # problem would otherwise only show in the APK that gets published.
       - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+
+  # The app is started on an emulator of a TV, which the unit tests and the compilation cannot do: a build can compile, pass every unit test and
+  # still crash when it opens (a missing resource, a screen that does not compose, a class that R8 removed from the published APK). Two things run:
+  # the instrumented tests (tv/app/src/androidTest, the debug build) and tools/smoke-tv-release.sh (the release build, which goes through R8).
+  # It only runs when something that the TV app is made of changed, because an emulator is slow.
+  tv-smoke:
+    name: TV (starts on an emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: tv
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Did the TV app change?
+        id: changed
+        working-directory: .
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$base" ] || ! git cat-file -e "$base" 2>/dev/null || git diff --name-only "$base" HEAD | grep -qE '^(tv/|tools/smoke-tv-release.sh|\.github/workflows/ci.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing of the TV app changed: the emulator is not started."
+          fi
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: steps.changed.outputs.run == 'true'
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Let the emulator use the hardware (KVM)
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Make a TV emulator
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "system-images;android-34;android-tv;x86"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n ci -k "system-images;android-34;android-tv;x86" -d tv_1080p --force
+      - name: Start it and wait until it is ready
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          for i in $(seq 1 90); do
+            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+            sleep 5
+          done
+          "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed
+      - name: The debug build starts (instrumented tests)
+        if: steps.changed.outputs.run == 'true'
+        run: chmod +x gradlew && ./gradlew --no-daemon :app:connectedDebugAndroidTest
+      - name: The release build starts (R8)
+        if: steps.changed.outputs.run == 'true'
+        run: ./gradlew --no-daemon :app:assembleRelease && ADB="$ANDROID_HOME/platform-tools/adb" bash ../tools/smoke-tv-release.sh
+      - name: Keep the reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tv-smoke-reports
+          path: |
+            tv/app/build/reports/androidTests
+            ${{ runner.temp }}/emulator.log
+          if-no-files-found: ignore
+          retention-days: 7

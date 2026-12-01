@@ -90,6 +90,8 @@ export interface MockOptions {
   ratings?: boolean
   /** Every video also has a second text subtitle (Spanish, stream 9, saying "Segunda linea de prueba"). */
   secondSubtitle?: boolean
+  /** Every video also has a styled subtitle (`.ass`, Japanese, stream 10). 'plain-only': the server will not hand the `.ass` out as it is (only WebVTT). */
+  styledSubtitle?: boolean | 'plain-only'
   /** "Test Movie 002" also exists as a 4K version (a second media source, `ms-m0002-4k`). */
   versions?: boolean
   /** A second device of another account, "Kitchen tablet", playing a title that the server converts (for the administrator's session list). */
@@ -2068,6 +2070,9 @@ export async function startMockJellyfin(options: MockOptions = {}): Promise<Mock
               ...(opts.secondSubtitle
                 ? [{ Index: 9, Type: 'Subtitle', Codec: 'subrip', Language: 'spa', IsDefault: false, IsTextSubtitleStream: true, DisplayTitle: 'Spanish - SUBRIP' }]
                 : []),
+              ...(opts.styledSubtitle
+                ? [{ Index: 10, Type: 'Subtitle', Codec: 'ass', Language: 'jpn', IsDefault: false, IsTextSubtitleStream: true, DisplayTitle: 'Japanese - ASS' }]
+                : []),
               ...Array.from({ length: savedSubtitles.get(id) ?? 0 }, (_, i) => ({
                 Index: 4 + i,
                 Type: 'Subtitle',
@@ -2403,6 +2408,21 @@ export async function startMockJellyfin(options: MockOptions = {}): Promise<Mock
       if (!media || opts.breakMedia === 'all') return void res.writeHead(404).end()
       const dir = query.AudioStreamIndex === '2' ? 'hls-a2' : 'hls'
       return serveFile(req, res, join(media, dir, segment[2] as string), 'video/mp2t')
+    }
+    // A styled subtitle as the file has it: a red line near the top, to see that the style came through.
+    if (/^\/Videos\/[^/]+\/[^/]+\/Subtitles\/10\/Stream\.ass$/.test(path)) {
+      if (!needAuth()) return
+      if (opts.styledSubtitle !== true) return void res.writeHead(404).end()
+      const script = [
+        '[Script Info]', 'ScriptType: v4.00+', 'PlayResX: 1280', 'PlayResY: 720', '',
+        '[V4+ Styles]',
+        'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+        'Style: Default,Liberation Sans,64,&H000000FF,&H000000FF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,0,8,10,10,60,1', '',
+        '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+        'Dialogue: 0,0:00:00.00,0:00:29.00,Default,,0,0,0,,Styled mock line', '',
+      ].join('\n')
+      res.writeHead(200, { 'Content-Type': 'text/x-ssa' }).end(script)
+      return
     }
     if (/^\/Videos\/[^/]+\/[^/]+\/Subtitles\/\d+\/Stream\.vtt$/.test(path)) {
       if (!needAuth()) return

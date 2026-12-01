@@ -58,6 +58,8 @@ export interface Track {
   /** The track's own picture, if it has one; usually the cover is its album's. */
   imageTag?: string
   albumImageTag?: string
+  /** How many decibels the server says this song needs to sound as loud as the others (mostly negative); used by volume leveling. */
+  normalizationGain?: number
   favorite: boolean
   playCount: number
 }
@@ -145,6 +147,7 @@ export function toTrack(dto: BaseItemDto): Track | null {
     runtimeTicks: dto.RunTimeTicks ?? undefined,
     imageTag: dto.ImageTags?.Primary ?? undefined,
     albumImageTag: dto.AlbumPrimaryImageTag ?? undefined,
+    normalizationGain: typeof dto.NormalizationGain === 'number' ? dto.NormalizationGain : undefined,
     favorite: dto.UserData?.IsFavorite ?? false,
     playCount: dto.UserData?.PlayCount ?? 0,
   }

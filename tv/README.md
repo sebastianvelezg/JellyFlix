@@ -28,7 +28,14 @@ What differs is how it is used: everything is built for a remote control and a T
   a random album, each with Play / Details / a refresh button), Continue watching, Next up, **Watch later**, your **playlists** and **favorites**, **New since your last visit**, **Coming up** (episodes about to air, with "Today", "Tomorrow" or the date),
   Latest movies, Collections, New series, New anime and **Because you watched X** and **Because you liked X** (several rows, each from a different title). Each row is left out when it would be empty. Back from a title lands on the poster you left.
 - **Movies, Series and Anime** open with a banner of their newest titles, then the sort and filter choices and the poster grid, as one page. **Music** opens with a wide random album. Every page starts clear of the top bar, so a focused button is never cut by it.
-- **Search** across movies, series, collections, albums and artists.
+- **Search** across movies, series, collections, albums and artists, by typing or, on a TV that has a speech recognizer, by voice.
+- **Kids mode** (Settings > Account): the account shows nothing above a chosen age rating (read from the server's list; a title without a rating is hidden), and a PIN is needed to turn it off. It guards this TV; for full protection also set the account's highest rating in Jellyfin.
+- **Watch together** (SyncPlay): *Watch together* on a title makes a group on your server or joins one that a browser or another TV made; *Play this for the group* starts it for everybody, all TVs wait for each other and start at the same moment, and pause, play and seek on one go to the group. One title at a time.
+- **Second subtitle:** *Second subtitle* in the audio and subtitles panel (text subtitles; not with a styled `.ass`) draws another track at the top of the picture; the language is remembered for each series.
+- **Home:** *Pin to home* on a collection's page (up to six) and *Continue watching and Next up in one row* (Settings > Appearance). With the modules container, a row **Now on Retro TV** shows the channels on the air now, each a button that tunes in.
+- **Diagnostic info** (Settings > Account): a report on its own screen to read out or type where you ask for help; made on the TV, sent nowhere, with no server address, account name, token or title.
+- **Opens faster:** the app carries a baseline profile (compiled ahead of time at install, also when sideloaded), measured with `tools/measure-tv-start.sh`.
+- **Search in Settings:** a *Search* button in the row of tabs finds a setting by name and opens its tab.
 
 <p align="center">
   <img src="../docs/screenshots/tv-discover.jpg" alt="Discover something new: a random movie, series and album" width="49%">
@@ -116,7 +123,10 @@ With the optional `jellyflix-modules` container running (see [`modules/`](../mod
 - **Trailers**: the *Trailer* button on a title page plays a trailer kept on the server in the player; one the server only lists as a YouTube link opens in the YouTube app when the TV has it.
 - **Languages**: English, Spanish, Portuguese, French and German, following the language of the TV.
 - **Retro TV**: channels made from your library, shown as a grid of what is on now and as a guide. Tuning in plays the title that is on, at the right minute. The player shows one glass panel with what is on, start over, previous / next program, go live, channel up/down (the remote's CH keys and Up / Down also change channel) and the guide of the channel over the picture; a card says what is on and next when the program changes, and the next one is prepared before the current one ends. Channels are made on the web app (administrators only). Opening the channels tunes the last one watched (a switch beside the guide turns that off), and a *Last watched* button goes back to it.
-- **Match**: the TV is the screen only. It needs the Jellyfin API key in the modules container (that is how the container knows what each person may watch); without it the TV shows the container's message. It creates the room, shows a QR code and the people who joined, and when the host starts, everybody swipes on their phone; the TV shows the rounds and plays the winner. **Couch mode** (*Who is playing*: 2 to 6 on this sofa) needs no phones: each person takes a turn with the one remote and the TV asks to pass it on. A Match nobody can settle ends with the three films that came closest, each one ready to play.
+- **Match**: the TV is the screen only. It needs the Jellyfin API key in the modules container (that is how the container knows what each person may watch); without it the TV shows the container's message. It creates the room, shows a QR code and the people who joined, and when the host starts, everybody swipes on their phone; the TV shows the rounds and plays the winner. **Couch mode** (*Who is playing*: 2 to 6 on this sofa) needs no phones: each person takes a turn with the one remote and the TV asks to pass it on. A Match nobody can settle ends with the three films that came closest, each one ready to play, and *Save them for another night* keeps them in a Jellyfin playlist of yours.
+- **Seerr** (when the container has it on and Seerr answers): a card in Modules to look up a movie or series, see where it stands and ask for it with your own Seerr account (every season of a series; choosing seasons is on the web app), and to read your requests. The pictures come from TMDb's picture server.
+- **Ratings** (when the container has the ratings module and a key): a line under a movie's or series' facts with the scores of IMDb, Rotten Tomatoes, Metacritic and others.
+- **Wrapped and Library health** are on the web app only for now.
 
 ### Settings
 In tabs (left and right move between the tabs, down goes into the open one):
@@ -124,7 +134,7 @@ In tabs (left and right move between the tabs, down goes into the open one):
 | Tab | What is in it |
 |---|---|
 | **Playback** | play the next episode automatically (on), skip intros / recaps / credits automatically (off), **maximum quality** (no limit, 40, 20, 10 or 4 Mbps), **only play files as they are** (the server never converts; a title the TV cannot play as it is does not start and says why), **match the screen to the video's frame rate** |
-| **Subtitles** | size, colour (white, yellow, cyan), background (shadow, box, none) and position, with a sample line |
+| **Subtitles** | size, colour (white, yellow, cyan), background (shadow, box, none) and position, with a sample line; a switch to keep the own style of `.ass` subtitles (colours, places and sizes, on by default; the choices above then do not apply to those tracks) |
 | **Modules** | address of the optional modules container and of the web app, with a check that says what it found |
 | **Display** | text size (normal, large, larger) and **screen margin** for TVs that cut off the edges of the picture (everything except the video stays inside it), and what this TV plays |
 | **Appearance** | see above |
@@ -268,9 +278,9 @@ Jellyfin returns playlist ids without dashes, so they are never parsed as UUIDs.
   music playback with the now-playing bar, video playback (direct play and the server's HLS conversion), the Info panel, chapters, the Google TV *Continue watching* row and a title started from the web app.
 - **Devices:** Android TV and Google TV running Android 9 or newer. The emulator only offers software decoders and one 60 Hz mode, so a few things can only be confirmed on a real TV: HDR and Dolby decisions, 4K, the automatic frame-rate switch,
   a screen that crops the picture (the *Screen margin* setting) and the version picker for merged titles. If you try one of these, please [open an issue](https://github.com/sebastianvelezg/JellyFlix/issues/new/choose) with what you saw.
-- **Modules on the TV:** the data layer, the QR code and the channel logic have unit tests; the Modules screens and the channel player were built (debug and release) and checked on the Android TV emulator against the container (tuning a channel, the guide, the player panel, the Match lobby with its QR) but **not on a physical TV**; try them with a container on your network and report what you see.
+- **Modules on the TV:** the data layer (Match, Seerr, ratings), the QR code and the channel logic have unit tests; the Modules screens and the channel player were built (debug and release) and checked on the Android TV emulator against the container (tuning a channel, the guide, the player panel, the Match lobby with its QR) but **not on a physical TV**; try them with a container on your network and report what you see. The newest screens (Seerr, the ratings line, *Now on Retro TV*, *Save them for another night*, the second subtitle and the diagnostic report) are built and their logic is unit-tested, but they have not been looked at on an emulator or a TV yet.
 - **Servers:** developed against Jellyfin 12.x. Skip intro / recap / credits need segments from the server (for example the Intro Skipper plugin); without them the buttons simply do not appear.
-- **Not built:** voice search, music playing after you leave the app, server discovery on the network, recording and timers for live TV, a reader for books, watching together (SyncPlay), Kids mode, trailers and the first-run setup (web only for now). Administration tools are on the web app only, on purpose.
+- **Not built:** music playing after you leave the app, recording and timers for live TV, a reader for books, the first-run setup, and a queue of several titles for watching together. Administration tools are on the web app only, on purpose.
 
 ## License
 

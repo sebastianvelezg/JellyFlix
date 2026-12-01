@@ -9,6 +9,12 @@ import { registerChannelRoutes } from './modules/channels/routes.ts'
 import { createChannelsService, type ChannelsService } from './modules/channels/service.ts'
 import { createMatchService } from './modules/match/service.ts'
 import { registerMatchRoutes } from './modules/match/routes.ts'
+import { registerHealthRoutes } from './modules/health/routes.ts'
+import { createHealthService } from './modules/health/service.ts'
+import { registerRatingsRoutes } from './modules/ratings/routes.ts'
+import { createRatingsService, type RatingsService } from './modules/ratings/service.ts'
+import { registerWrappedRoutes } from './modules/wrapped/routes.ts'
+import { createWrappedService } from './modules/wrapped/service.ts'
 import { createSeerrClient } from './modules/seerr/client.ts'
 import { registerSeerrRoutes } from './modules/seerr/routes.ts'
 import { createSeerrService, type SeerrService } from './modules/seerr/service.ts'
@@ -22,6 +28,8 @@ export interface AppDeps {
   clock?: () => number
   /** A fetch for Seerr; replaced in tests. */
   seerrFetch?: (url: string, init?: RequestInit) => Promise<Response>
+  /** A fetch for the ratings sites; replaced in tests. */
+  ratingsFetch?: (url: string, init?: RequestInit) => Promise<Response>
 }
 
 /** A module of the container: how it joins the router and, when it can be unwell or unset, how it says so in the manifest. */
@@ -36,7 +44,7 @@ export interface App {
   channels: ChannelsService | undefined
 }
 
-export function createApp({ config, db, jellyfin, clock = nowSeconds, seerrFetch }: AppDeps): App {
+export function createApp({ config, db, jellyfin, clock = nowSeconds, seerrFetch, ratingsFetch }: AppDeps): App {
   const router = new Router()
   const authenticate = createAuthenticator(jellyfin)
 
@@ -44,6 +52,7 @@ export function createApp({ config, db, jellyfin, clock = nowSeconds, seerrFetch
   // Adding a module is adding one entry here (plus its id in the contract): how it joins the router and how it reports itself.
   let channels: ChannelsService | undefined
   let seerr: SeerrService | undefined
+  let ratings: RatingsService | undefined
   const registry: ModuleEntry[] = [
     {
       id: 'channels',
@@ -66,6 +75,17 @@ export function createApp({ config, db, jellyfin, clock = nowSeconds, seerrFetch
         const health = await seerr.health()
         return health.ok ? { state: 'ready' } : { state: 'error', detail: health.detail }
       },
+    },
+    { id: 'wrapped', register: () => registerWrappedRoutes(router, createWrappedService(jellyfin)) },
+    { id: 'health', register: () => registerHealthRoutes(router, createHealthService(jellyfin)) },
+    {
+      // Ratings needs the key of TMDb or of MDBList (or both); without one it waits for setup.
+      id: 'ratings',
+      register: () => {
+        ratings = createRatingsService({ tmdbKey: config.ratings?.tmdbKey, mdblistKey: config.ratings?.mdblistKey }, ratingsFetch)
+        if (ratings.configured) registerRatingsRoutes(router, ratings)
+      },
+      status: async () => (ratings?.configured ? { state: 'ready' } : { state: 'needs-setup', detail: 'TMDB_API_KEY or MDBLIST_API_KEY is needed in the modules container.' }),
     },
   ]
   const on = registry.filter((entry) => config.modules.includes(entry.id))

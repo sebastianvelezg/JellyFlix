@@ -1,4 +1,4 @@
-import type { MatchCreateRequest, MatchFilters, MatchOptions, MatchRoomSummary, MatchRoomView, MatchVote } from './contract'
+import type { MatchCreateRequest, MatchFilters, MatchOptions, MatchRoomSummary, MatchRoomView, MatchSavedPlaylist, MatchVote } from './contract'
 import type { ModulesClient } from './client'
 
 export const matchOptions = (client: ModulesClient) => client.get<MatchOptions>('/v1/match/options')
@@ -14,6 +14,8 @@ export const startMatch = (client: ModulesClient, roomId: string) => client.post
 export const playAgain = (client: ModulesClient, roomId: string) => client.post<MatchRoomView>(`/v1/match/rooms/${encodeURIComponent(roomId)}/again`)
 /** The host gives up on agreeing: the Match ends and shows the films that came closest. */
 export const endMatch = (client: ModulesClient, roomId: string) => client.post<MatchRoomView>(`/v1/match/rooms/${encodeURIComponent(roomId)}/end`)
+/** After a Match without agreement: keeps the finalists in a Jellyfin playlist "for another night" (the same one if asked again). */
+export const saveFinalists = (client: ModulesClient, roomId: string) => client.post<MatchSavedPlaylist>(`/v1/match/rooms/${encodeURIComponent(roomId)}/save`)
 export const leaveRoom = (client: ModulesClient, roomId: string) => client.del<{ ok: true }>(`/v1/match/rooms/${encodeURIComponent(roomId)}`)
 
 /** The room as it is now, or `unchanged` when it has not moved since `since`. */

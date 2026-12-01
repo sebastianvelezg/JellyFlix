@@ -17,7 +17,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import app.jellyflix.tv.authorizedHttp
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import android.media.audiofx.Equalizer
+import app.jellyflix.tv.data.EqPreset
 import app.jellyflix.tv.data.SleepChoice
+import app.jellyflix.tv.data.deviceBandLevels
+import app.jellyflix.tv.data.levelingFactor
 import app.jellyflix.tv.data.Song
 import app.jellyflix.tv.data.moved
 
@@ -80,6 +84,9 @@ class MusicPlayer(
     val hasQueue: Boolean get() = queue.isNotEmpty()
 
     private var reported: Song? = null
+    private var equalizer: Equalizer? = null
+    private var eqPreset = EqPreset.Flat
+    private var leveling = false
     private var lastProgressAt = 0L
     private val handler = Handler(Looper.getMainLooper())
     private val sleepNow = Runnable {
@@ -100,6 +107,13 @@ class MusicPlayer(
                 lastProgressAt = SystemClock.elapsedRealtime()
             }
 
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                // The effect belongs to one audio session: when the player gets another, the equalizer is made again for it.
+                equalizer?.release()
+                equalizer = null
+                applyEqualizer()
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // The previous song ended (or was skipped): tell the server, then start the next one.
                 reported?.let { reporter.stopped(it, if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) it.durationMs ?: 0L else positionMs) }
@@ -107,6 +121,7 @@ class MusicPlayer(
                 reported = current?.also { reporter.started(it) }
                 durationMs = current?.durationMs ?: 0L
                 positionMs = 0L
+                applyLevel()
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -122,6 +137,41 @@ class MusicPlayer(
                 }
             }
         })
+    }
+
+    /** Puts the sound settings to work: the equalizer's preset, and whether songs are brought to about the same loudness. */
+    fun applySound(preset: EqPreset, levelSongs: Boolean) {
+        eqPreset = preset
+        leveling = levelSongs
+        applyEqualizer()
+        applyLevel()
+    }
+
+    /** The song that is playing is turned down by what the server measured, if the viewer wants songs levelled. */
+    private fun applyLevel() {
+        player.volume = levelingFactor(current?.normalizationGain, leveling)
+    }
+
+    /**
+     * The device's own equalizer on this player's audio session, set from the preset (a TV has a few bands, often five; the ten gains are read
+     * off between them). A TV that has no equalizer effect, or refuses it, leaves the sound as it is.
+     */
+    private fun applyEqualizer() {
+        try {
+            if (eqPreset == EqPreset.Flat) {
+                equalizer?.enabled = false
+                return
+            }
+            val eq = equalizer ?: Equalizer(0, player.audioSessionId).also { equalizer = it }
+            val range = eq.bandLevelRange
+            val centers = (0 until eq.numberOfBands.toInt()).map { eq.getCenterFreq(it.toShort()) }
+            deviceBandLevels(eqPreset.gains, centers, range[0].toInt(), range[1].toInt())
+                .forEachIndexed { band, level -> eq.setBandLevel(band.toShort(), level.toShort()) }
+            eq.enabled = true
+        } catch (_: RuntimeException) {
+            equalizer?.release()
+            equalizer = null
+        }
     }
 
     /** Starts [songs] from [start] (the first one from [startMs], to go on with an audiobook); replaces whatever was queued. */
@@ -221,6 +271,8 @@ class MusicPlayer(
         handler.removeCallbacks(sleepNow)
         reported?.let { reporter.stopped(it, positionMs) }
         mediaSession.release()
+        equalizer?.release()
+        equalizer = null
         player.release()
     }
 }

@@ -35,7 +35,7 @@ console.log(`first screen: ${kb(js)} kB of JavaScript (budget ${kb(budget.firstS
 
 // Nothing that is only needed later may sneak into the first download.
 // extra-: the administration, Live TV, plugins and statistics part of the core (src/core/extra.ts).
-const never = ['es-', 'pt-', 'fr-', 'de-', 'hls-', 'pdf-', 'pdf.worker', 'extra-']
+const never = ['es-', 'pt-', 'fr-', 'de-', 'hls-', 'pdf-', 'pdf.worker', 'extra-', 'jassub', 'worker-']
 const leaked = [...wanted].filter((p) => never.some((n) => p.split('/').pop().startsWith(n)))
 const problems = []
 if (leaked.length) problems.push(`these files are loaded at once but only some people need them: ${leaked.join(', ')}`)

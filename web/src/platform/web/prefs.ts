@@ -1,4 +1,4 @@
-import { isChannelCategory, sanitizeFilters, STILL_WATCHING_CHOICES, type AdvancedFilters, type ChannelCategory, type Section, type SortKey, type WatchFilter } from '../../core'
+import { isChannelCategory, sanitizeEqGains, sanitizeEqPreset, sanitizeFilters, STILL_WATCHING_CHOICES, type AdvancedFilters, type EqPresetId, type ChannelCategory, type Section, type SortKey, type WatchFilter } from '../../core'
 import { announcePrefsChanged } from './prefsEvents'
 import { LANGUAGES, type LanguageChoice } from '../../i18n'
 import { ownedKey } from './owner'
@@ -34,6 +34,12 @@ export interface PlayerPrefs {
   subtitleColor: SubtitleColor
   subtitleBackground: SubtitleBackground
   subtitlePosition: SubtitlePosition
+  /** Show `.ass` subtitles with the style they were made with (colours, positions, fonts) instead of in the style chosen above. */
+  styledSubtitles: boolean
+  /** The music equalizer: a preset (or `custom`, the ten gains below), and whether songs are brought to about the same loudness. */
+  eqPreset: EqPresetId
+  eqCustom: number[]
+  volumeLeveling: boolean
   /** Language code of the last subtitle you chose (turned on automatically next time); null = none. */
   subtitleLanguage: string | null
   /** Start the next episode on its own when one ends. */
@@ -102,6 +108,10 @@ const PLAYER_DEFAULTS: PlayerPrefs = {
   subtitleColor: 'white',
   subtitleBackground: 'shadow',
   subtitlePosition: 'low',
+  styledSubtitles: true,
+  eqPreset: 'flat',
+  eqCustom: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  volumeLeveling: false,
   subtitleLanguage: null,
   autoplayNext: true,
   autoplayCountdown: 8,
@@ -167,6 +177,10 @@ export function sanitizePlayerPrefs(value: unknown): PlayerPrefs {
     subtitleColor: SUBTITLE_COLORS.includes(p.subtitleColor) ? p.subtitleColor : 'white',
     subtitleBackground: SUBTITLE_BACKGROUNDS.includes(p.subtitleBackground) ? p.subtitleBackground : 'shadow',
     subtitlePosition: SUBTITLE_POSITIONS.includes(p.subtitlePosition) ? p.subtitlePosition : 'low',
+    styledSubtitles: p.styledSubtitles !== false,
+    eqPreset: sanitizeEqPreset(p.eqPreset),
+    eqCustom: sanitizeEqGains(p.eqCustom),
+    volumeLeveling: p.volumeLeveling === true,
     subtitleLanguage: typeof p.subtitleLanguage === 'string' ? p.subtitleLanguage : null,
     autoplayNext: p.autoplayNext !== false,
     autoplayCountdown: (COUNTDOWN_CHOICES as readonly number[]).includes(p.autoplayCountdown) ? p.autoplayCountdown : 8,

@@ -63,6 +63,8 @@ export interface FakeJellyfin {
   watched: Record<string, Set<string>>
   /** Ids a user may not see (a library hidden from them, an age limit), per user id. */
   hidden: Record<string, Set<string>>
+  /** The playlists that were made (POST /Playlists): who asked and what was sent. */
+  playlists: Array<{ token: string; body: Record<string, unknown> }>
   /** While set, every list of items fails (Jellyfin is struggling). */
   failItems: boolean
   /** While set, what the container asks with its own key fails. */
@@ -73,6 +75,7 @@ export function fakeJellyfin(): FakeJellyfin {
   const calls: FakeJellyfin['calls'] = []
   const watched: FakeJellyfin['watched'] = { [ADMIN.id]: new Set(), [BEN.id]: new Set() }
   const hidden: FakeJellyfin['hidden'] = { [ADMIN.id]: new Set(), [BEN.id]: new Set() }
+  const playlists: FakeJellyfin['playlists'] = []
   const state = { failItems: false, failService: false }
   const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
@@ -85,6 +88,10 @@ export function fakeJellyfin(): FakeJellyfin {
     const user = TOKENS[token] ?? (token === SERVICE_KEY ? ADMIN : undefined)
     if (token === SERVICE_KEY && state.failService) return json({}, 500)
     if (!user) return json({}, 401)
+    if (url.pathname === '/Playlists' && init?.method === 'POST') {
+      playlists.push({ token, body: JSON.parse(String(init.body)) as Record<string, unknown> })
+      return json({ Id: `pl${String(playlists.length).padStart(4, '0')}` })
+    }
     const q = url.searchParams
     if (url.pathname === '/Users/Me') return json({ Id: user.id, Name: user.name, Policy: { IsAdministrator: user.admin } })
     if (url.pathname === '/Items/Filters') return json({ Genres: ['Drama', 'Action', 'Comedy'] })
@@ -115,6 +122,7 @@ export function fakeJellyfin(): FakeJellyfin {
     calls,
     watched,
     hidden,
+    playlists,
     get failItems() {
       return state.failItems
     },

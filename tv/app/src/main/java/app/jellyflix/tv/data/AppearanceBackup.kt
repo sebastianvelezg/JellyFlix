@@ -43,7 +43,9 @@ object AppearanceBackup {
             JSONObject()
                 .put("banner", look.home.banner)
                 .put("order", JSONArray(look.home.order.map { it.id } + foreign("order")))
-                .put("hidden", JSONArray(look.home.hidden.map { it.id } + foreign("hidden"))),
+                .put("hidden", JSONArray(look.home.hidden.map { it.id } + foreign("hidden")))
+                .put("mergeContinue", look.home.mergeContinue)
+                .put("pinned", JSONArray(look.home.pinned)),
         )
         file.put("exportedAt", now.toString())
         return file.toString()
@@ -63,6 +65,8 @@ object AppearanceBackup {
                 banner = if (home?.has("banner") == true) home.optBoolean("banner", true) else null,
                 order = strings(home?.optJSONArray("order")),
                 hidden = strings(home?.optJSONArray("hidden")),
+                mergeContinue = home?.optBoolean("mergeContinue", false),
+                pinned = strings(home?.optJSONArray("pinned")),
             ),
             nav = NavStyle.of(appearance.optString("nav")),
             menu = appearance.optJSONObject("menu").let { MenuLayout.sanitized(strings(it?.optJSONArray("order")), strings(it?.optJSONArray("hidden"))) },

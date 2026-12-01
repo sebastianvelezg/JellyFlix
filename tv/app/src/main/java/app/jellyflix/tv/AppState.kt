@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import app.jellyflix.tv.data.Album
 import app.jellyflix.tv.data.Artist
 import app.jellyflix.tv.data.CastMember
+import app.jellyflix.tv.data.PinnedRow
 import app.jellyflix.tv.data.ChannelCategory
 import app.jellyflix.tv.data.FilterOptions
 import app.jellyflix.tv.data.FreshSeries
@@ -57,7 +58,7 @@ enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int) {
 data class SyncStatus(val enabled: Boolean = false, val busy: Boolean = false, val report: app.jellyflix.tv.data.SyncReport? = null)
 
 /** A change to the PIN of the account in use, started from Settings. */
-enum class PinTask { Create, Change, Remove }
+enum class PinTask { Create, Change, Remove, KidsOff, Switch }
 
 /** What stands in front of the app: the app itself, or the part where an account is chosen, unlocked or signed in. */
 sealed interface Gate {
@@ -244,6 +245,8 @@ class DetailState(val item: MediaItem) {
     var version by mutableStateOf<String?>(null)
     /** A movie: the collection that holds it, once found. */
     var collection by mutableStateOf<MediaItem?>(null)
+    /** Scores from other sites (the ratings module of the modules container), once they came; empty when there is none. */
+    var ratings by mutableStateOf<List<app.jellyflix.tv.data.ExternalRating>>(emptyList())
 }
 
 /** A random pick for "Discover something new": loading, nothing to pick from, or a pick. */
@@ -264,6 +267,8 @@ class HomeState {
     var newMusicVideos by mutableStateOf<List<MediaItem>>(emptyList())
     var newBooks by mutableStateOf<List<MediaItem>>(emptyList())
     var collections by mutableStateOf<List<MediaItem>>(emptyList())
+    /** The collections pinned to Home, each with its titles (see HomeLayout.pinned). */
+    var pinned by mutableStateOf<List<PinnedRow>>(emptyList())
     var watchLater by mutableStateOf<List<MediaItem>>(emptyList())
     var playlists by mutableStateOf<List<VideoPlaylist>>(emptyList())
     var favorites by mutableStateOf<List<MediaItem>>(emptyList())

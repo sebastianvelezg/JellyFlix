@@ -34,6 +34,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import app.jellyflix.tv.data.speedFor
+import app.jellyflix.tv.data.driftFix
+import app.jellyflix.tv.data.DriftFix
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -91,6 +95,7 @@ import app.jellyflix.tv.data.TvSettings
 import app.jellyflix.tv.data.MediaItem
 import app.jellyflix.tv.data.Segment
 import app.jellyflix.tv.data.SkipAction
+import app.jellyflix.tv.data.SubtitleBackground
 import app.jellyflix.tv.data.SegmentKind
 import app.jellyflix.tv.data.Track
 import kotlinx.coroutines.delay
@@ -112,6 +117,23 @@ private const val MAX_RETRIES = 2
 private const val RETRY_AFTER_MS = 2_000L
 
 /** What the player asks of the app around it. */
+/**
+ * What the player uses while this TV watches together with others (SyncPlay): its own presses (pause, play, seek) go to the group instead of
+ * acting at once, and what it feels (buffering, ready) goes to the group, which waits for everybody. The group's commands come back through the
+ * player's command channel.
+ */
+class GroupControl(
+    val pause: () -> Unit,
+    val unpause: () -> Unit,
+    val seek: (positionMs: Long) -> Unit,
+    val buffering: (positionMs: Long, playing: Boolean) -> Unit,
+    val ready: (positionMs: Long, playing: Boolean) -> Unit,
+    /** Where the group is now (ms), or null while it is paused. */
+    val expectedPositionMs: () -> Long?,
+    val groupName: String,
+    val people: Int,
+)
+
 class PlayerActions(
     val onStart: (positionMs: Long) -> Unit,
     val onProgress: (positionMs: Long, paused: Boolean) -> Unit,
@@ -138,6 +160,10 @@ class PlayerActions(
     val liveNeighbours: () -> Pair<String, String>? = { null },
     /** "Search online…" in the subtitle menu: look for subtitles on the server's plugin, from this position. */
     val onSearchSubtitles: (positionMs: Long) -> Unit = {},
+    /** The second line of subtitles: the track it starts with, the lines of a track, and the viewer's pick (null: none). */
+    val secondSubtitleStart: () -> app.jellyflix.tv.data.Track? = { null },
+    val loadSecondSubtitle: suspend (trackIndex: Int) -> List<app.jellyflix.tv.data.SubtitleCue> = { emptyList() },
+    val onSecondSubtitle: (app.jellyflix.tv.data.Track?) -> Unit = {},
     /** The seasons of the series (an episode), and the episodes of one of them: the list that changes episode. */
     val loadSeasons: suspend () -> List<MediaItem> = { emptyList() },
     val loadEpisodes: suspend (seasonId: java.util.UUID) -> List<MediaItem> = { emptyList() },
@@ -148,6 +174,10 @@ class PlayerActions(
     val onSleep: (app.jellyflix.tv.data.SleepTimer?) -> Unit = {},
     /** Present when the video is a program of a retro TV channel: the channel's own controls, guide and on-screen graphics are added. */
     val channel: ChannelUi? = null,
+    /** Set while this TV watches together with a group. */
+    val group: GroupControl? = null,
+    /** The video opens paused: the group starts it together once everyone is ready. */
+    val startPaused: Boolean = false,
 )
 
 /**
@@ -172,7 +202,7 @@ fun PlayerScreen(
                 setSubtitleConfigurations(
                     listOf(
                         PlayerMediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
-                            .setMimeType(MimeTypes.TEXT_VTT)
+                            .setMimeType(if (plan.subtitleStyled) MimeTypes.TEXT_SSA else MimeTypes.TEXT_VTT)
                             .setLanguage(plan.subtitleLanguage)
                             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                             .build(),
@@ -206,8 +236,23 @@ fun PlayerScreen(
                 // A converted stream is a full-length playlist too: the server converts from wherever we seek to.
                 setMediaItem(item, plan.startMs)
                 prepare()
-                playWhenReady = true
+                playWhenReady = !actions.startPaused
             }
+    }
+
+    // A second line of subtitles, drawn by the app over the picture (the player draws only one text track). A styled (.ass) first track
+    // already carries its own look and places, so there is no second line with it.
+    val secondAllowed = !plan.subtitleStyled
+    var second by remember(plan) { mutableStateOf(if (secondAllowed) actions.secondSubtitleStart() else null) }
+    var secondCues by remember(plan) { mutableStateOf<List<app.jellyflix.tv.data.SubtitleCue>>(emptyList()) }
+    LaunchedEffect(second?.index) { secondCues = second?.let { actions.loadSecondSubtitle(it.index) } ?: emptyList() }
+    var secondText by remember(plan) { mutableStateOf<String?>(null) }
+    LaunchedEffect(secondCues) {
+        secondText = null
+        while (secondCues.isNotEmpty()) {
+            secondText = app.jellyflix.tv.data.subtitleAt(secondCues, player.currentPosition)
+            delay(150)
+        }
     }
 
     val density = LocalDensity.current
@@ -274,6 +319,21 @@ fun PlayerScreen(
     val nextShown = nearEnd && askActive == null
 
     fun now() = player.currentPosition
+
+    // Watching together: the viewer's own pause, play and seek are asked of the group, which then tells every player (this one too).
+    val groupNow by rememberUpdatedState(actions.group)
+    fun userSeekTo(ms: Long) {
+        val g = groupNow
+        if (g != null) g.seek(ms.coerceAtLeast(0)) else player.seekTo(ms)
+    }
+    fun userToggle() {
+        val g = groupNow
+        when {
+            g != null -> if (player.isPlaying) g.pause() else g.unpause()
+            player.isPlaying -> player.pause()
+            else -> player.play()
+        }
+    }
     fun poke() {
         interaction = System.nanoTime()
     }
@@ -288,12 +348,12 @@ fun PlayerScreen(
         val target = if (forward) chapters.firstOrNull { it.startMs > here + 1_000 }
         else chapters.lastOrNull { it.startMs < here - 3_000 } ?: chapters.first()
         if (target != null) {
-            player.seekTo(target.startMs)
+            userSeekTo(target.startMs)
             showControls()
         }
     }
     fun seekBy(deltaMs: Long) {
-        player.seekTo((player.currentPosition + deltaMs).coerceAtLeast(0))
+        userSeekTo((player.currentPosition + deltaMs).coerceAtLeast(0))
         showControls()
     }
 
@@ -341,11 +401,16 @@ fun PlayerScreen(
 
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
+                groupNow?.let { g ->
+                    if (state == Player.STATE_BUFFERING) g.buffering(player.currentPosition, player.playWhenReady)
+                    if (state == Player.STATE_READY) g.ready(player.currentPosition, player.playWhenReady)
+                }
                 if (state == Player.STATE_READY && duration == 0L) actions.onStart(now())
                 if (state == Player.STATE_ENDED) actions.onEnded()
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                app.jellyflix.tv.data.ErrorLog.record("player", error)
                 if (!plan.transcoding) {
                     actions.onFallback(now())
                 } else if (retries < MAX_RETRIES) {
@@ -374,6 +439,29 @@ fun PlayerScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (player.playWhenReady) player.pause()
         actions.onProgress(player.currentPosition, true)
+    }
+
+    // Watching together: a few percent faster or slower catches up a small drift without a visible jump; a big one is jumped over.
+    LaunchedEffect(player) {
+        var eased = false
+        while (true) {
+            delay(2_000)
+            // Outside a group the speed is nobody's business but the viewer's (only a speed this loop set is put back).
+            val group = groupNow
+            val expected = group?.expectedPositionMs()
+            if (group == null || expected == null || !player.isPlaying) {
+                if (eased) {
+                    player.setPlaybackSpeed(1f)
+                    eased = false
+                }
+                continue
+            }
+            val fix = driftFix(expected, player.currentPosition)
+            if (fix == DriftFix.Seek) player.seekTo(expected)
+            val speed = speedFor(fix)
+            if (player.playbackParameters.speed != speed) player.setPlaybackSpeed(speed)
+            eased = speed != 1f
+        }
     }
 
     // What another Jellyfin app asks of this video ("Play on the TV" from the web: pause, resume, seek, stop, next).
@@ -428,7 +516,7 @@ fun PlayerScreen(
         val segment = active ?: return@LaunchedEffect
         if (settings.skipFor(segment.kind) == SkipAction.Auto) {
             delay(500)
-            player.seekTo(segment.endMs)
+            userSeekTo(segment.endMs)
         }
     }
     LaunchedEffect(controlsVisible, panelOpen, askActive?.startMs, nextShown, joinShown) {
@@ -471,13 +559,13 @@ fun PlayerScreen(
                         if (active != null || nextShown || joinShown) return@onPreviewKeyEvent false
                         // OK on a live channel only shows the controls (pausing live TV by accident leaves the picture behind); the Pause button pauses.
                         if (plan.liveStreamId == null) {
-                            if (player.isPlaying) player.pause() else player.play()
+                            userToggle()
                         }
                         showControls()
                         true
                     }
                     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                        if (player.isPlaying) player.pause() else player.play()
+                        userToggle()
                         showControls()
                         true
                     }
@@ -512,7 +600,7 @@ fun PlayerScreen(
             },
             update = {
                 it.player = player
-                it.applySubtitleStyle(settings, insetXPx, insetYPx)
+                it.applySubtitleStyle(settings, insetXPx, insetYPx, plan.subtitleStyled)
             },
         )
 
@@ -537,12 +625,26 @@ fun PlayerScreen(
                         null -> R.string.next_episode
                     },
                 ),
-                onClick = { if (askActive != null) { player.seekTo(askActive.endMs); poke() } else actions.onNextEpisode() },
+                onClick = { if (askActive != null) { userSeekTo(askActive.endMs); poke() } else actions.onNextEpisode() },
                 accent = true,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 48.dp, bottom = if (controlsVisible) 150.dp else 48.dp)
                     .focusRequester(skipFocus),
+            )
+        }
+        secondText?.takeIf { !panelOpen }?.let { line ->
+            Text(
+                line,
+                fontSize = 28.sp,
+                color = Color(settings.subtitleColor.argb),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp)
+                    .fillMaxWidth(0.8f)
+                    .background(if (settings.subtitleBackground == SubtitleBackground.Box) Color(0xCC000000) else Color(0x66000000), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
         if (osdShown && osd != null && !controlsVisible && !panelOpen) {
@@ -573,7 +675,7 @@ fun PlayerScreen(
                 playing = playing,
                 playPause = playPause,
                 onTogglePlay = {
-                    if (player.isPlaying) player.pause() else player.play()
+                    userToggle()
                     poke()
                 },
                 onBack = { seekBy(-SEEK_MS) },
@@ -603,6 +705,16 @@ fun PlayerScreen(
                 )
             }
         }
+        groupNow?.let { g ->
+            if (!panelOpen) {
+                Text(
+                    stringResource(R.string.together_badge, g.groupName, g.people),
+                    fontSize = 14.sp,
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 24.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
         if (showInfo && !panelOpen) {
             InfoOverlay(plan, player, tick = position, modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 32.dp))
         }
@@ -619,6 +731,14 @@ fun PlayerScreen(
                     controlsVisible = false
                     actions.onSearchSubtitles(now())
                 },
+                second = second,
+                secondAllowed = secondAllowed,
+                onSecond = {
+                    second = it
+                    actions.onSecondSubtitle(it)
+                    panel = Panel.None
+                    controlsVisible = false
+                },
                 onClose = { panel = Panel.None },
             )
             Panel.Chapters -> ChaptersPanel(
@@ -627,7 +747,7 @@ fun PlayerScreen(
                 onChoose = { chapter ->
                     panel = Panel.None
                     controlsVisible = false
-                    player.seekTo(chapter.startMs)
+                    userSeekTo(chapter.startMs)
                 },
                 onClose = { panel = Panel.None },
             )
@@ -921,7 +1041,15 @@ private fun ChannelGuidePanel(channel: ChannelUi, onPick: (ModuleProgram) -> Uni
 
 /** Audio and subtitle choices. Picking one asks the server for a stream with it and carries on from the same moment. */
 @Composable
-private fun TracksPanel(plan: PlaybackPlan, onChoose: (audio: Int?, subtitle: Int?) -> Unit, onSearch: () -> Unit, onClose: () -> Unit) {
+private fun TracksPanel(
+    plan: PlaybackPlan,
+    onChoose: (audio: Int?, subtitle: Int?) -> Unit,
+    onSearch: () -> Unit,
+    second: app.jellyflix.tv.data.Track?,
+    secondAllowed: Boolean,
+    onSecond: (app.jellyflix.tv.data.Track?) -> Unit,
+    onClose: () -> Unit,
+) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocusSoon() }
     Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
@@ -950,6 +1078,16 @@ private fun TracksPanel(plan: PlaybackPlan, onChoose: (audio: Int?, subtitle: In
                 TrackPill(track.label, selected = track.index == plan.subtitleIndex, onClick = { onChoose(null, track.index) })
             }
             if (!plan.item.isChannel) Pill(stringResource(R.string.player_subtitles_search), onClick = onSearch)
+            val secondChoices = app.jellyflix.tv.data.secondChoices(plan.subtitleTracks, plan.subtitleIndex)
+            if (plan.subtitleIndex != null && secondChoices.isNotEmpty()) {
+                Text(stringResource(R.string.player_second_subtitle), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 16.dp))
+                if (!secondAllowed) {
+                    Text(stringResource(R.string.player_second_styled), fontSize = 15.sp, color = Palette.TextDim)
+                } else {
+                    TrackPill(stringResource(R.string.player_subtitles_off), selected = second == null, onClick = { onSecond(null) })
+                    secondChoices.forEach { track -> TrackPill(track.label, selected = track.index == second?.index, onClick = { onSecond(track) }) }
+                }
+            }
             Pill(stringResource(R.string.player_close), onClick = onClose, modifier = Modifier.padding(top = 16.dp))
         }
     }

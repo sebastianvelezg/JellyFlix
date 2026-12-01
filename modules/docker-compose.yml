@@ -15,11 +15,14 @@ services:
       # and, in a Match on phones, checks what each person may see and has watched (a Match on phones is refused without it). The rest
       # works without it.
       JELLYFIN_API_KEY: "${JELLYFIN_API_KEY:-}"
-      # Which modules are on: channels, match, seerr (Seerr is off unless you add it, and then needs the two settings below).
+      # Which modules are on: channels, match, seerr, ratings, health, wrapped (the last four are off unless you add them; seerr needs the two settings below, ratings a key).
       JELLYFLIX_MODULES: "${JELLYFLIX_MODULES:-channels,match}"
       # Only for the seerr module (Seerr 3.3 or later): its address as this container reaches it, and its API key (Settings, General).
       SEERR_URL: "${SEERR_URL:-}"
       SEERR_API_KEY: "${SEERR_API_KEY:-}"
+      # Only for the ratings module (add `ratings` to the list above): the key of TMDb and/or of MDBList. They stay in this container.
+      TMDB_API_KEY: "${TMDB_API_KEY:-}"
+      MDBLIST_API_KEY: "${MDBLIST_API_KEY:-}"
       # Optional: the sites allowed to call it from a browser, separated by commas. Empty means any (it uses tokens, not cookies), or none
       # when JELLYFLIX_TRUST_PROXY is on (behind the web image's proxy no browser call crosses sites).
       JELLYFLIX_ORIGINS: "${JELLYFLIX_ORIGINS:-}"

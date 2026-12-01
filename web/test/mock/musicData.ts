@@ -195,6 +195,7 @@ export function musicDto(id: string, user: MusicUser, artists: number) {
       SortName: trackName(a, t).toLowerCase(),
       Type: 'Audio',
       MediaType: 'Audio',
+      NormalizationGain: -6, // the loudness the server measured: 6 dB louder than its target
       Artists: [artistName(n)],
       ArtistItems: [{ Id: artistId(n), Name: artistName(n) }],
       Album: albumName(n, a),

@@ -38,6 +38,8 @@ export interface Config {
   /** The Seerr module: the address of Seerr as seen from this container, and its API key (Seerr, Settings, General). They never leave the container. */
   seerrUrl: string | undefined
   seerrApiKey: string | undefined
+  /** The ratings module: the keys of TMDb and MDBList (either, or both). They never leave the container. */
+  ratings?: { tmdbKey: string | undefined; mdblistKey: string | undefined }
   version: string
 }
 
@@ -75,6 +77,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: /^(1|true|yes)$/i.test(clean(env.JELLYFLIX_TRUST_PROXY)),
     seerrUrl,
     seerrApiKey: clean(env.SEERR_API_KEY) || undefined,
+    ratings: { tmdbKey: clean(env.TMDB_API_KEY) || undefined, mdblistKey: clean(env.MDBLIST_API_KEY) || undefined },
     version: packageVersion(),
   }
 }

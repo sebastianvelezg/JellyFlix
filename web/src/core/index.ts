@@ -162,6 +162,7 @@ export {
   getUpcomingEpisodes,
   isEpisode,
   playbackTitle,
+  seasonProgress,
   searchEpisodes,
   type Episode,
   type Season,
@@ -195,6 +196,7 @@ export {
   TRANSCODE_REASONS,
   transcodeReasonText,
   withApiKey,
+  type FontAttachment,
   type MediaType,
   type NegotiateOptions,
   type PlaybackPlan,
@@ -202,7 +204,21 @@ export {
   type TrackOption,
 } from './playback'
 export { PlayMethod } from '@jellyfin/sdk/lib/generated-client/models/play-method'
-export { fetchSubtitleVtt } from './subtitles'
+export { drawsWithOwnStyle, fetchSubtitleVtt } from './subtitles'
+export {
+  dbToFactor,
+  EQ_BANDS,
+  FLAT_GAINS,
+  EQ_PRESET_IDS,
+  EQ_RANGE,
+  eqGainsFor,
+  eqPreampDb,
+  isFlatEq,
+  levelingFactor,
+  sanitizeEqGains,
+  sanitizeEqPreset,
+  type EqPresetId,
+} from './equalizer'
 export {
   describeOffset,
   MAX_SUBTITLE_OFFSET,
@@ -424,10 +440,13 @@ export {
   HOME_ROW_IDS,
   HOME_ROW_LABEL,
   isDefaultHomeLayout,
+  isPinned,
   isRowVisible,
+  MAX_PINNED_COLLECTIONS,
   moveRow,
   sanitizeHomeLayout,
   toggleRow,
+  togglePinned,
   visibleRows,
   type HomeLayout,
   type HomeRowId,

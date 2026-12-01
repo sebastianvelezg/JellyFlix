@@ -65,7 +65,8 @@ import { useTitleActions } from './components/shell/useTitleActions'
 
 // The series page, settings, the lists, the admin and the other pages are only needed once you open them, so they
 // are loaded on demand to keep the first screen quick.
-const SeriesPage = lazy(() => import('./components/SeriesPage').then((m) => ({ default: m.SeriesPage })))
+const loadSeriesPage = () => import('./components/SeriesPage')
+const SeriesPage = lazy(() => loadSeriesPage().then((m) => ({ default: m.SeriesPage })))
 const SettingsPage = lazy(() => import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const CollectionsPage = lazy(() => import('./components/CollectionsPage').then((m) => ({ default: m.CollectionsPage })))
 const CollectionPage = lazy(() => import('./components/CollectionsPage').then((m) => ({ default: m.CollectionPage })))
@@ -516,10 +517,15 @@ function Shell({
   const [homeSeen, setHomeSeen] = useState(false)
   if (onHome && hasHome && !homeSeen) setHomeSeen(true)
 
-  // The player is a separate download; fetch it while the browser is idle so the first Play starts at once.
+  // The player is a separate download; fetch it while the browser is idle so the first Play starts at once. After it, the series page (the
+  // most opened one: any series card leads to it), unless the browser says the person wants to save data.
   useEffect(() => {
     const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback : (fn: () => void) => setTimeout(fn, 2000)
-    const handle = idle(() => void loadPlayer())
+    const handle = idle(() => {
+      void loadPlayer()
+      const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
+      if (!saving) idle(() => void loadSeriesPage())
+    })
     return () => {
       if (typeof cancelIdleCallback === 'function' && typeof handle === 'number') cancelIdleCallback(handle)
     }
@@ -634,6 +640,7 @@ function Shell({
                 onOpenCollection={openCollection}
                 onSeeCollections={seeCollections}
                 onOpenList={(id) => go({ page: 'list', id })}
+                onWatchChannel={(id) => go({ page: 'channel', id })}
                 onSeeLists={() => go({ page: 'lists' })}
                 onSection={(section) => go(section === 'music' ? { page: 'music', tab: musicTab } : sectionRoute(section))}
               />

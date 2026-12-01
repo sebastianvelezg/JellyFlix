@@ -118,10 +118,23 @@ describe('sync of preferences', () => {
     expect((await previewActivation(session)).kind).toBe('same')
   })
 
+  it('sends the pinned collections and the merged row choice, and takes them from the account', async () => {
+    const id = '0123456789abcdef0123456789abcdef'
+    await otherDeviceSaves({ appearance: { at: 5_000, data: { theme: { canvas: 'black', accent: 'blue' }, menu: { order: ['home'], hidden: [] }, home: { banner: true, order: ['discover'], hidden: [], mergeContinue: true, pinned: [id, 'not an id'] } } } })
+    await enableSync(session, 'use-account')
+    expect(readAppearance().home.mergeContinue).toBe(true)
+    expect(readAppearance().home.pinned).toEqual([id])
+    writeAppearance({ home: { ...readAppearance().home, pinned: [] } })
+    await runSync(session)
+    const data = readableSection(await account(), 'appearance')?.data as { home: { pinned: string[]; mergeContinue: boolean } }
+    expect(data.home.pinned).toEqual([])
+    expect(data.home.mergeContinue).toBe(true)
+  })
+
   it('keeps the menu buttons and rows only another kind of app has, when this device sends its order', async () => {
     await otherDeviceSaves({ appearance: { at: 5_000, data: { theme: { canvas: 'black', accent: 'blue' }, menu: { order: ['home', 'collections'], hidden: ['collections'] }, home: { banner: true, order: ['favorites', 'discover'], hidden: ['favorites'] } } } })
     await enableSync(session, 'use-account')
-    writeAppearance({ home: { banner: false, order: readAppearance().home.order, hidden: readAppearance().home.hidden } })
+    writeAppearance({ home: { ...readAppearance().home, banner: false } })
     await runSync(session)
     const data = readableSection(await account(), 'appearance')?.data as { menu: { order: string[]; hidden: string[] }; home: { order: string[]; hidden: string[]; banner: boolean } }
     expect(data.home.banner).toBe(false)
@@ -163,7 +176,7 @@ describe('sync of preferences', () => {
     expect(readAppearance().theme).toEqual({ canvas: 'midnight', accent: 'ocean' })
     expect(readPlayerPrefs()).toMatchObject({ autoplayNext: false, stillWatchingAfter: 3, skipActions: { intro: 'auto', outro: 'off' } })
     // Sending this device's order back does not lose what only the TV has.
-    writeAppearance({ nav: 'icons', home: { banner: false, order: readAppearance().home.order, hidden: readAppearance().home.hidden } })
+    writeAppearance({ nav: 'icons', home: { ...readAppearance().home, banner: false } })
     await runSync(session)
     const data = readableSection(await account(), 'appearance')?.data as { menu: { order: string[] }; home: { order: string[]; hidden: string[] } }
     expect(data.menu.order).toContain('collections')

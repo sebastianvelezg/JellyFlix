@@ -7,6 +7,8 @@ import { useModules } from './ModulesProvider'
 
 const ChannelsPage = lazy(() => import('./channels/ChannelsPage').then((m) => ({ default: m.ChannelsPage })))
 const MatchPage = lazy(() => import('./match/MatchPage').then((m) => ({ default: m.MatchPage })))
+const WrappedPage = lazy(() => import('./wrapped/WrappedPage').then((m) => ({ default: m.WrappedPage })))
+const HealthPage = lazy(() => import('./health/HealthPage').then((m) => ({ default: m.HealthPage })))
 const SeerrPage = lazy(() => import('./seerr/SeerrPage').then((m) => ({ default: m.SeerrPage })))
 
 const MODULE_TEXT: Record<ModuleKey, { title: string; description: string; action: string }> = {
@@ -19,6 +21,16 @@ const MODULE_TEXT: Record<ModuleKey, { title: string; description: string; actio
     title: tr('Match'),
     description: tr('Swipe films with someone, each on your own phone, until you agree on one. Then press play.'),
     action: tr('Start a Match'),
+  },
+  wrapped: {
+    title: tr('Wrapped'),
+    description: tr('Your year or month in watching: how much, which kinds, which series. Worked out from what Jellyfin keeps, and you can keep it as a picture.'),
+    action: tr('See my Wrapped'),
+  },
+  health: {
+    title: tr('Library health'),
+    description: tr('For administrators: covers, subtitles, duplicates, missing episodes and files that get converted, found by reading the library. It changes nothing.'),
+    action: tr('Check the library'),
   },
   seerr: {
     title: tr('Seerr'),
@@ -70,7 +82,8 @@ export function ModulesPage({
   }
   if (state.status !== 'ready') return <Gone go={go} homeRoute={homeRoute} />
 
-  const on = state.manifest.modules.filter((m) => m.id in MODULE_TEXT)
+  // Library health reads the whole library: it is for administrators, and nobody else is offered it.
+  const on = state.manifest.modules.filter((m) => m.id in MODULE_TEXT && (m.id !== 'health' || state.manifest.user.isAdmin))
 
   if (module) {
     const info = on.find((m) => m.id === module)
@@ -94,6 +107,8 @@ export function ModulesPage({
         <Suspense fallback={<p role="status" className="py-16 text-center text-neutral-400">{t('Loading…')}</p>}>
           {module === 'channels' && <ChannelsPage session={session} go={go} />}
           {module === 'match' && <MatchPage session={session} go={go} join={join} />}
+          {module === 'wrapped' && <WrappedPage session={session} go={go} />}
+          {module === 'health' && <HealthPage session={session} go={go} />}
           {module === 'seerr' &&
             (info.state === 'ready' ? (
               <SeerrPage session={session} go={go} {...(query ? { initialQuery: query } : {})} />

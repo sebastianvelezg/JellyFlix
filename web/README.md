@@ -22,6 +22,8 @@ Its sibling is a native Android TV / Google TV app in [`../tv`](../tv/README.md)
 - **Discover something new**: a random movie (preferring unwatched), a series you have never started (its button plays episode 1, never a special) and a random album (or shuffle the whole library). Press **Another** for a different pick.
 - Rows that follow you: **Continue watching** (movies and episodes together), **Next up**, **Because you watched…** and **Because you liked…** (several rows, each from a different title), **New since your last visit**, **Coming up** (episodes about to air), **Watch later**, your playlists and favorites,
   the latest movies, collections, new series, new anime, new music videos, new books and new music.
+- **Pinned collections** (*Pin to home* on a collection's page, up to six) and **Continue watching and Next up in one row** (Settings > Appearance, off by default); both are synced with the account's choices and the TV.
+- **Now on Retro TV**: when the modules container has Retro TV channels, a row of the ones on the air now, each a button that tunes in (see [Modules](#modules-optional)).
 - The rows update by themselves when another device changes what you have watched (the app listens to the server's own notice and reads them again a moment later), so stopping a movie on the TV is enough.
 - **Surprise me** opens a random unwatched movie; "Top rated in *genre*" rows change on every visit.
 - Search across movies, series, episodes, collections, albums, artists and songs (press `/`), with recent searches and result filters.
@@ -40,15 +42,15 @@ Its sibling is a native Android TV / Google TV app in [`../tv`](../tv/README.md)
 ### Player
 - Direct play when the browser can decode the file, otherwise the server's HLS conversion through hls.js, with an automatic one-time fallback. Jellyflix never transcodes; it tells Jellyfin what the browser can play.
 - Timeline with buffered range, hover time and **seek-bar pictures** (trickplay, when the server has made them), "ends at", speed 0.5×–2×, volume, fullscreen, picture-in-picture, a screen that stays awake.
-- **Subtitles**: text subtitles with size, colour, background and position; timing you can move (−0.5 / −0.1 / +0.1 / +0.5 s, or **Z** and **X**), remembered per movie and series; **load a `.srt` or `.vtt` from your own device**
+- **Subtitles**: text subtitles with size, colour, background and position; **`.ass` tracks keep the style they were made with** (colours, positions, fonts, drawn by libass in a worker that is only downloaded when needed; a switch in Settings turns it off); timing you can move (−0.5 / −0.1 / +0.1 / +0.5 s, or **Z** and **X**), remembered per movie and series; **load a `.srt` or `.vtt` from your own device**
   (converted in the browser, never uploaded). **Search online…** in the subtitle menu asks the subtitle plugin of your server (Open Subtitles and the like) in a language you choose, lists what it found
-  (matches for your exact file first, machine translations last) and saves the one you pick on the server, next to the video; it needs an account that may manage subtitles. Image subtitles (PGS, VobSub) and styled `.ass` are not supported.
+  (matches for your exact file first, machine translations last) and saves the one you pick on the server, next to the video; it needs an account that may manage subtitles. Image subtitles (PGS, VobSub) are not supported.
 - **Audio tracks** (switching keeps your position), **skip intro / recap / credits / preview** when the server has segments, **chapters**, **Next episode** with an *Up next* card (in the last 20 seconds of a long title, so you can jump to the next one during the credits) and autoplay, whose countdown (3 to 15 seconds, with a bar) is chosen in Settings.
 - **Second subtitle:** a second track shows above the first (a step smaller, in another colour) to learn a language or read a dub; it is chosen on its own page of the player's menu. **Skip by kind:** intros, recaps, credits and previews each have their own choice (a button, skip by itself, or nothing). The seek bar's labels can show the time played, left, the total, when it ends or nothing, with chapter marks you can turn off and an option to pause while dragging. An **Episodes** button lists the series' episodes by season without leaving the player, and a list of **converted sound** formats (AC-3, E-AC-3, FLAC) makes the server convert them for a receiver that stays silent.
 - **Cinema mode** (Settings → Playback, or the player's menu): the picture fades in from black and out at the very end, and the controls leave sooner, also while paused.
 - A **quality limit** and an explanation of how the video is playing and why the server converts it. The title page says it before you press Play ("This device plays it as it is", or "The server will convert it for this device: the audio format is not supported"): it asks the server the same question the player asks, with the same settings, and follows the version and audio you pick. Playlists and collections play through.
 - Progress is reported to Jellyfin (start, every ten seconds, pause, seek, stop); resume where you left off. Reporting failures never interrupt playback.
-- Keyboard: **Space/K** play/pause, **←/→ or J/L** ±10 s, **↑/↓** volume, **0–9** jump, **M** mute, **C** subtitles, **F** fullscreen, **N** next episode, **S** skip, **P** picture-in-picture, **Esc** back. Press `?` anywhere for the full list.
+- Keyboard: **Space/K** play/pause, **←/→ or J/L** ±10 s, **↑/↓** volume, **0–9** jump, **M** mute, **C** subtitles, **F** fullscreen, **N** next episode, **S** skip, **I** playback info, **P** picture-in-picture, **Esc** back. Press `?` anywhere for the full list.
 
 ### Books
 - A library of type **Books** (books and audiobooks together) has the same sort, filters and A–Z jump as the others, a page for each book (author, description, Read / Listen, Download, mark as read, favorite) and "New books" on Home.
@@ -98,7 +100,19 @@ Settings → Appearance, all stored on this device:
 - **Accounts on this browser** (Settings → General → Accounts on this device, picture below): keep several accounts, choose who is watching when the app opens, switch from the header, and lock one with a PIN of 4 to 6 digits (kept as a salted hash; it needs https or localhost). An account is kept only when it stays signed in ("Keep me signed in", or the button in that card). The PIN decides who may open the account here; it is not encryption (the saved sign-in is in this browser's storage like any "keep me signed in") and it does not change what the account may watch.
 <p align="center"><img src="../docs/screenshots/web-accounts.jpg" alt="Settings, Accounts on this device" width="55%"></p>
 
+- **Diagnostic info** (Settings > About): a report to copy and paste when you ask for help; it is made on the device, sent nowhere, and has no server address, account name, token or title.
 - **Search in Settings**, **cards** that can drop the titles under the posters and choose what a Continue watching card does, and a short **first-run setup** (language, look, subtitle language) that can be run again from Settings → About.
+
+### Modules (optional)
+<p align="center"><img src="../docs/screenshots/web-modules.jpg" alt="The Modules page with its cards" width="62%"></p>
+
+With the [modules container](../modules/README.md) running and its address known (see there), a **Modules** button appears at the end of the top menu. Nothing is asked of the container, and no button is drawn, without an address.
+- **Retro TV** (`channels`): watch the channels, with a guide, start over, previous and next program, go live and channel up and down; administrators set channels up (by hand, with rules, one per genre, or a weekly grid) and see a preview of the next hours before saving. **Now on Retro TV** puts the channels on the air in a row of Home.
+- **Match** (`match`): choose what to watch together on this screen or on phones (a QR code joins); when nobody agrees, the closest films are shown and *Save them for another night* keeps them in a Jellyfin playlist of yours.
+- **Seerr** (`seerr`): look up a movie or series your library does not have and ask for it with your own Seerr account; it is also offered from the library's search.
+- **Ratings** (`ratings`): the scores of IMDb, Rotten Tomatoes, Metacritic, Letterboxd, Trakt and TMDb as small chips under a title's name.
+- **Wrapped** (`wrapped`): your year or a month in watching (hours, top genres, series and movies, titles per month) and a picture to download, drawn in the browser; administrators can see everybody together. A title counts in the period it was last played.
+- **Library health** (`health`, administrators): titles with no cover or subtitles in your language, duplicates, missing episodes and files most players would convert, from a read-only scan.
 
 ### Devices ("Play on…")
 - **Start something on another device**: a movie page, the Home banner, an episode, a series, an album and a playlist have **Play on…**: a list of your devices that the server says can be controlled (the TV app, and this web app open on a phone, a tablet or another computer).
@@ -363,6 +377,7 @@ npm run typecheck   # tsc --noEmit
 npm run lint        # eslint
 npm test            # Vitest: unit, component and integration tests against an in-process mock Jellyfin
 npm run build       # production bundle
+npm run size        # fails when the first screen needs more JavaScript or CSS than its budget
 npm run e2e         # Playwright in real Chrome against the mock server and real generated media
 npm run smoke       # OPTIONAL live check against YOUR server (needs environment variables, see below)
 ```
@@ -392,7 +407,7 @@ is unchanged; credentials stay in your shell and nothing is written to disk.
 - **Jellyfin:** developed against 12.x; the SDK targets 10.10 and newer. Plugin routes (Intro Skipper, Playback Reporting…) are only used when the server has them.
 - **Browsers:** developed and tested in Chrome. Edge, Firefox and Safari are expected to work and are not regularly tested. HLS needs MSE (hls.js) or native HLS (Safari).
 - **Media:** direct play of what the browser can decode (H.264 / AAC everywhere; HEVC where the browser supports it, and 10-bit HEVC only when it reports Main10); everything else is converted by the server. DTS and TrueHD audio and image-based subtitles are not supported.
-- **Not built:** recording and timers for live TV, a reader for Mobi and RAR comics, several saved servers or users, an equalizer, styled `.ass` subtitles, casting (Chromecast, AirPlay), offline mode.
+- **Not built:** recording and timers for live TV, a reader for Mobi and RAR comics, casting (Chromecast, AirPlay), offline mode.
 - "Play on…" needs the other app to be open and cannot wake it; it lists any controllable device of your account, so an official Jellyfin web tab left open also appears.
 - On an iPhone or iPad, Safari lets a page start sound or video only after a tap, so a title sent to it may open ready and need one tap on Play.
 

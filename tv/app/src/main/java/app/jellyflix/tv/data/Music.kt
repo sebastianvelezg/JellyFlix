@@ -28,6 +28,8 @@ data class Song(
     val trackNumber: Int?,
     val durationMs: Long?,
     val coverUrl: String?,
+    /** How many decibels the server says this song needs to sound as loud as the others (mostly negative), for volume leveling. */
+    val normalizationGain: Float? = null,
 )
 
 data class Playlist(val id: UUID, val name: String, val coverUrl: String?, val trackCount: Int?)

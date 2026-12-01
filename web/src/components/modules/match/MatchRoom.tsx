@@ -8,6 +8,7 @@ import {
   pickCard,
   playAgain,
   readRoom,
+  saveFinalists,
   startMatch,
   swipeCard,
   whatIsWaiting,
@@ -340,7 +341,27 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
             ))}
           </ul>
           {view.summary && <MatchSummaryCard summary={view.summary} chance={false} />}
-          <div className="flex justify-center">
+          <div className="flex flex-wrap justify-center gap-2">
+            {(view.finalists ?? []).length > 0 &&
+              (view.saved ? (
+                <button type="button" className="btn" onClick={() => go({ page: 'playlist', id: view.saved!.playlistId })}>
+                  {t('Saved as {name}: open it', { name: view.saved.name })}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    void act(async () => {
+                      await saveFinalists(client, id)
+                      const next = await readRoom(client, id)
+                      return isUnchanged(next) ? view : next
+                    })
+                  }
+                >
+                  {t('Save them for another night')}
+                </button>
+              ))}
             <button type="button" className="btn" onClick={() => void act(() => playAgain(client, id))}>
               {t('Another round')}
             </button>

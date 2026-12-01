@@ -26,6 +26,25 @@ function response(source: Partial<MediaSourceInfo>, extra: Partial<PlaybackInfoR
 
 const base = { serverUrl: SERVER, itemId: 'item1', deviceId: 'dev1' }
 
+describe('buildPlan: styled subtitles', () => {
+  it('marks an .ass track as styled and lists the fonts that came with the file', () => {
+    const plan = buildPlan({
+      ...base,
+      response: response({
+        SupportsDirectPlay: true,
+        MediaStreams: [
+          ...(streams ?? []),
+          { Index: 5, Type: 'Subtitle', Codec: 'ass', Language: 'jpn', IsTextSubtitleStream: true, DisplayTitle: 'Japanese' },
+        ],
+        MediaAttachments: [{ Index: 6, FileName: 'Arial.ttf', MimeType: 'application/x-truetype-font' }],
+      }),
+    })
+    expect(plan.subtitleTracks.find((t) => t.index === 5)?.styled).toBe(true)
+    expect(plan.subtitleTracks.find((t) => t.index === 3)?.styled).toBeUndefined()
+    expect(plan.fonts).toEqual([{ index: 6, fileName: 'Arial.ttf' }])
+  })
+})
+
 describe('buildPlan', () => {
   it('chooses direct play when the server says so, without credentials in the URL', () => {
     const plan = buildPlan({ ...base, response: response({ SupportsDirectPlay: true }) })

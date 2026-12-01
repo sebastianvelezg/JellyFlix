@@ -120,6 +120,8 @@ data class MatchRoom(
     val finalists: List<MatchCard> = emptyList(),
     /** What the person this room is shown to still has to vote on (or choose from). */
     val remaining: List<MatchCard> = emptyList(),
+    /** The name of the Jellyfin playlist where this person kept the finalists "for another night", once they did. */
+    val savedAs: String? = null,
 ) {
     val isDone: Boolean get() = phase == "done"
 }
@@ -231,6 +233,7 @@ fun parseMatchRoom(o: JSONObject): MatchRoom {
         summary = o.optJSONObject("summary")?.let(::parseSummary),
         remaining = o.optJSONArray("remaining")?.let { a -> (0 until a.length()).map { parseCard(a.getJSONObject(it)) } } ?: emptyList(),
         finalists = o.optJSONArray("finalists")?.let { a -> (0 until a.length()).map { parseCard(a.getJSONObject(it)) } } ?: emptyList(),
+        savedAs = o.optJSONObject("saved")?.optStringOrNull("name"),
     )
 }
 
@@ -310,7 +313,7 @@ class ModulesException(val status: Int, message: String) : Exception(message)
 sealed interface ModulesGate {
     data object Absent : ModulesGate
     data class Incompatible(val api: Int, val version: String) : ModulesGate
-    data class Ready(val client: ModulesClient, val isAdmin: Boolean, val modules: List<String>, val skewSeconds: Long, val version: String) : ModulesGate
+    data class Ready(val client: ModulesClient, val isAdmin: Boolean, val modules: List<String>, val skewSeconds: Long, val version: String, val readyModules: List<String> = modules) : ModulesGate
 }
 
 class ModulesClient(
@@ -378,6 +381,10 @@ class ModulesClient(
     suspend fun playAgain(id: String): MatchRoom = parseMatchRoom(postObject("/v1/match/rooms/$id/again"))
     /** The host gives up on agreeing: the Match ends and shows the films that came closest. */
     suspend fun endMatch(id: String): MatchRoom = parseMatchRoom(postObject("/v1/match/rooms/$id/end"))
+    /** After a Match without agreement: keeps the finalists in a Jellyfin playlist of this person's (the same one if asked again). */
+    suspend fun saveFinalists(id: String) {
+        postObject("/v1/match/rooms/$id/save")
+    }
     suspend fun closeRoom(id: String) = delete("/v1/match/rooms/$id")
 
     /** The room as it is now, or null when it has not moved since [since]. */
@@ -414,6 +421,7 @@ suspend fun probeModules(address: String?, token: String, nowSeconds: () -> Long
             isAdmin = manifest.optJSONObject("user")?.optBoolean("isAdmin") == true,
             modules = (0 until modulesJson.length()).map { modulesJson.getJSONObject(it).getString("id") },
             skewSeconds = manifest.optLong("serverTime") - nowSeconds(),
+            readyModules = (0 until modulesJson.length()).map { modulesJson.getJSONObject(it) }.filter { it.optString("state", "ready") == "ready" }.map { it.getString("id") },
             version = manifest.optString("version"),
         )
     } catch (e: Exception) {

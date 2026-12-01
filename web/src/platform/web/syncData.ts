@@ -9,14 +9,14 @@ import { readPlayerPrefs, SKIP_ACTIONS, SKIP_KINDS, writePlayerPrefs, type SkipA
  * playback choices that do not depend on the connection. Poster size, density, interface size and the like are never synced.
  *
  * The data of a section is plain JSON the TV app reads and writes too, so its shape is shared: `appearance` is
- * `{theme:{canvas,accent}, menu:{order,hidden}, home:{banner,order,hidden}}` and `playback` is
+ * `{theme:{canvas,accent}, menu:{order,hidden}, home:{banner,order,hidden,mergeContinue,pinned}}` and `playback` is
  * `{autoplayNext, stillWatching, skip:{intro,recap,outro,preview}}`.
  */
 
 interface AppearanceData {
   theme: { canvas: string; accent: string }
   menu: { order: string[]; hidden: string[] }
-  home: { banner: boolean; order: string[]; hidden: string[] }
+  home: { banner: boolean; order: string[]; hidden: string[]; mergeContinue: boolean; pinned: string[] }
 }
 
 interface PlaybackData {
@@ -27,7 +27,7 @@ interface PlaybackData {
 
 function localAppearance(): AppearanceData {
   const { theme, menu, home } = readAppearance()
-  return { theme: { canvas: theme.canvas, accent: theme.accent }, menu: { order: [...menu.order], hidden: [...menu.hidden] }, home: { banner: home.banner, order: [...home.order], hidden: [...home.hidden] } }
+  return { theme: { canvas: theme.canvas, accent: theme.accent }, menu: { order: [...menu.order], hidden: [...menu.hidden] }, home: { banner: home.banner, order: [...home.order], hidden: [...home.hidden], mergeContinue: home.mergeContinue, pinned: [...home.pinned] } }
 }
 
 function localPlayback(): PlaybackData {
@@ -47,7 +47,7 @@ function sanitized(name: SyncSectionName, data: unknown): object {
     const theme = sanitizeTheme(d.theme as Partial<ThemeChoice> | undefined)
     const menu = sanitizeMenuLayout(d.menu)
     const home = sanitizeHomeLayout(d.home)
-    return { theme: { canvas: theme.canvas, accent: theme.accent }, menu: { order: [...menu.order], hidden: [...menu.hidden] }, home: { banner: home.banner, order: [...home.order], hidden: [...home.hidden] } }
+    return { theme: { canvas: theme.canvas, accent: theme.accent }, menu: { order: [...menu.order], hidden: [...menu.hidden] }, home: { banner: home.banner, order: [...home.order], hidden: [...home.hidden], mergeContinue: home.mergeContinue, pinned: [...home.pinned] } }
   }
   const skip = (d.skip && typeof d.skip === 'object' ? d.skip : {}) as Record<string, unknown>
   return {
@@ -108,6 +108,8 @@ export function dataToPush(name: SyncSectionName, remoteData: unknown): object {
     },
     home: {
       banner: a.home.banner,
+      mergeContinue: a.home.mergeContinue,
+      pinned: a.home.pinned,
       order: keepForeign(a.home.order, their.home?.order, (id) => knownRows.has(id)),
       hidden: keepForeign(a.home.hidden, their.home?.hidden, (id) => knownRows.has(id)),
     },

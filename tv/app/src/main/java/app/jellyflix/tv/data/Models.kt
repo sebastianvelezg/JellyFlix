@@ -34,6 +34,8 @@ data class MediaItem(
     val lastPlayedAt: Long? = null,
     /** Collections: how many titles it holds. */
     val childCount: Int? = null,
+    /** A season or series: how many of its episodes are not watched yet (null when the server did not say). */
+    val unplayedCount: Int? = null,
     val cast: List<CastMember> = emptyList(),
     /** The files of a title that has several (only filled in when the full title is loaded); fewer than two means no choice. */
     val versions: List<VersionOption> = emptyList(),
@@ -41,6 +43,8 @@ data class MediaItem(
     val playsAs: Map<String, PlaysAs> = emptyMap(),
     /** A movie: the id of the TMDb collection it belongs to, when the server knows it (only filled in when the full title is loaded). */
     val tmdbCollection: String? = null,
+    /** The title's id on TMDb, when the server knows it (only filled in when the full title is loaded); the ratings module asks other sites by it. */
+    val tmdbId: Int? = null,
     /** A music video: who performs it. A book or an audiobook: who wrote it, when the server says. */
     val artist: String? = null,
     /** A book: the format of its file in lower case ("epub", "pdf"), when the server says. */
@@ -126,7 +130,13 @@ enum class SortOption(@StringRes val label: Int) {
 }
 
 /** One audio or subtitle choice in a file. */
-data class Track(val index: Int, val label: String, val language: String?)
+data class Track(
+    val index: Int,
+    val label: String,
+    val language: String?,
+    /** A subtitle made of text (not a picture): only those can be read and drawn as a second line. */
+    val text: Boolean = true,
+)
 
 /**
  * How to play one title: where to load it and which tracks it has.
@@ -145,6 +155,8 @@ data class PlaybackPlan(
     /** A text subtitle delivered as a separate file; null when off, burned in or inside the stream. */
     val subtitleUrl: String?,
     val subtitleLanguage: String?,
+    /** The subtitle file is SubStation Alpha (`.ass`) as the file has it: the player draws its colours and places. */
+    val subtitleStyled: Boolean = false,
     val startMs: Long,
     /** A live channel: the id of the stream the server opened for it (no end, no seeking, no resume point). */
     val liveStreamId: String? = null,
@@ -153,3 +165,6 @@ data class PlaybackPlan(
     /** What the server said about the stream, for the Info panel. */
     val info: StreamInfo = StreamInfo(),
 )
+
+/** One collection pinned to Home: its name and the titles in it. */
+data class PinnedRow(val id: String, val name: String, val items: List<MediaItem>)

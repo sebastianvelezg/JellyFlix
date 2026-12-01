@@ -1,4 +1,5 @@
 import type { SeerrDetail, SeerrMe, SeerrMediaType, SeerrRequestInput, SeerrRequestResult, SeerrRequests, SeerrSearch } from '../../../../contract/index.ts'
+import { limiter } from '../../http/limiter.ts'
 import { HttpError, type AuthUser } from '../../http/router.ts'
 import type { SeerrClient } from './client.ts'
 import { canRequest, detailOf, quotaOf, requestOf, requestStatusOf, titleOf } from './normalize.ts'
@@ -37,20 +38,6 @@ interface Account {
   seerrId: number
   permissions: number
   expires: number
-}
-
-/** A count of calls per person in a window of time; the oldest calls are forgotten as time passes. */
-function limiter(config: { count: number; windowMs: number }, now: () => number) {
-  const seen = new Map<string, number[]>()
-  return (who: string): void => {
-    const t = now()
-    const recent = (seen.get(who) ?? []).filter((at) => t - at < config.windowMs)
-    if (recent.length >= config.count) throw new HttpError(429, 'Slow down a little and try again in a minute.')
-    recent.push(t)
-    seen.delete(who)
-    while (seen.size >= MAX_PEOPLE) seen.delete(seen.keys().next().value as string)
-    seen.set(who, recent)
-  }
 }
 
 export function parseVersion(text: unknown): [number, number, number] | null {

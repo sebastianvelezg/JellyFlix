@@ -19,14 +19,22 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
+      # The tag has to be the version the files say (tools/check-version.mjs): a release is never made from a tag that says another number.
+      - run: node tools/check-version.mjs "$GITHUB_REF_NAME"
       - run: npm ci && npm run build
         working-directory: web
       - name: Zip the build
         run: cd web/dist && zip -r "../../jellyflix-web-${GITHUB_REF_NAME}.zip" .
+      # What is inside, as a list that tools can read (CycloneDX): every library the app ships, with its version and licence. npm makes it from the lockfile.
+      - name: List what is inside (SBOM)
+        run: npm sbom --omit=dev --sbom-format cyclonedx --sbom-type application > "../jellyflix-web-${GITHUB_REF_NAME}.sbom.json"
+        working-directory: web
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: web
-          path: jellyflix-web-*.zip
+          path: |
+            jellyflix-web-*.zip
+            jellyflix-web-*.sbom.json
 
   docker:
     name: Docker image (ghcr.io)

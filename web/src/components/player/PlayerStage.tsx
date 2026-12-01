@@ -8,6 +8,7 @@ import {
   playbackTitle,
   FLOW_COUNTDOWN_SECONDS,
   describePlayback,
+  drawsWithOwnStyle,
   retryRequest,
   stepOffset,
   SYNC_STEP,
@@ -39,7 +40,11 @@ import { useControlsVisibility } from './useControlsVisibility'
 import { useSegmentSkipping } from './useSegmentSkipping'
 import { useStageEnvironment } from './useStageEnvironment'
 import { useSubtitleSync } from './useSubtitleSync'
+import { useStyledSubtitle } from './useStyledSubtitle'
 import { useSubtitleTrack } from './useSubtitleTrack'
+import { AssOverlay } from './AssOverlay'
+import { PlaybackInfo } from './PlaybackInfo'
+import { canDrawStyledSubtitles } from '../../platform/web/assSupport'
 import { useTrickplay } from './useTrickplay'
 import { useUpNext } from './useUpNext'
 import { useWatchGuard } from './useWatchGuard'
@@ -195,11 +200,20 @@ export function PlayerStage({
   const [cinema, setCinema] = useState(initialPrefs.cinemaMode)
   const [curtainUp, setCurtainUp] = useState(false)
   const [pip, setPip] = useState(false)
+  const [showInfo, setShowInfo] = useState(false)
   const canPip = typeof document !== 'undefined' && document.pictureInPictureEnabled === true
   const { awake, poke, pokeRef } = useControlsVisibility(cinema)
 
   // A file from the viewer's device replaces the server's track while it is in use.
-  const subtitle = useSubtitleTrack(session, plan, localSubtitle ? null : subtitleIndex)
+  // A styled (.ass) track is drawn with its own colours, positions and fonts; if that cannot start, the converted WebVTT is used.
+  const [styledFailedKey, setStyledFailedKey] = useState<string | null>(null)
+  const styledKey = `${plan.playSessionId}:${subtitleIndex}`
+  const styledTrack = plan.subtitleTracks.find((track) => track.index === subtitleIndex)
+  const styledPossible =
+    !localSubtitle && !mini && drawsWithOwnStyle(styledTrack, { keepStyle: initialPrefs.styledSubtitles, supported: canDrawStyledSubtitles(), failed: styledFailedKey === styledKey })
+  const styledSubtitle = useStyledSubtitle(session, plan, styledPossible ? subtitleIndex : null)
+  const drawStyled = styledPossible && !styledSubtitle.failed
+  const subtitle = useSubtitleTrack(session, plan, localSubtitle || drawStyled ? null : subtitleIndex)
   const subtitleUrl = localSubtitle?.url ?? subtitle.url
   const showingSubtitles = subtitleIndex !== null || !!localSubtitle
   const secondSubtitle = useSubtitleTrack(session, plan, secondSubtitleIndex)
@@ -583,6 +597,7 @@ export function PlayerStage({
       skipSegment,
       canPip,
       togglePip,
+      toggleInfo: () => setShowInfo((on) => !on),
       back: () => void back(),
     })
   }
@@ -641,14 +656,27 @@ export function PlayerStage({
 
       {!mini && (
         <>
+          {drawStyled && styledSubtitle.script && (
+            <AssOverlay
+              key={styledKey}
+              videoRef={videoRef}
+              script={styledSubtitle.script}
+              fonts={styledSubtitle.fonts}
+              offset={subtitleOffset}
+              onFail={() => setStyledFailedKey(styledKey)}
+            />
+          )}
+
           <SubtitleOverlay videoRef={videoRef} trackUrl={subtitleUrl} secondUrl={secondUrl} lifted={controlsVisible} style={subtitleStyle} offset={subtitleOffset} />
+
+          {showInfo && <PlaybackInfo videoRef={videoRef} plan={plan} speed={speed} />}
 
           {cinema && <Curtain down={curtainDown} />}
 
           {syncNote && <SyncNote text={syncNote} />}
 
-          {(subtitle.loading || subtitle.failed) && (
-            <SubtitleNotice loading={subtitle.loading} onRetry={subtitle.retry} onTurnOff={() => chooseSubtitle(null)} />
+          {(subtitle.loading || subtitle.failed || (drawStyled && styledSubtitle.loading)) && (
+            <SubtitleNotice loading={subtitle.loading || drawStyled} onRetry={subtitle.retry} onTurnOff={() => chooseSubtitle(null)} />
           )}
 
           {showSpinner && <BufferingSpinner />}

@@ -9,6 +9,9 @@ import {
   getCollection,
   getCollectionItems,
   getCollectionPage,
+  isPinned,
+  MAX_PINNED_COLLECTIONS,
+  togglePinned,
   setFavorite,
   type Collection,
   type CollectionDetails,
@@ -24,6 +27,7 @@ import { DetailsSkeleton, TitleHero } from './TitleParts'
 import { swrKey, swrScope, useSwr } from './useSwr'
 import { t } from '../i18n'
 import { ToolbarSelect } from './Toolbar'
+import { applyAppearance, useAppearance, writeAppearance, type AppearancePrefs } from '../platform/web/appearance'
 
 const GRID = 'poster-grid'
 
@@ -168,6 +172,10 @@ function CollectionContent({
   onChange: (next: CollectionDetails) => void
 }) {
   const [error, setError] = useState(false)
+  const { home } = useAppearance()
+  const pinned = isPinned(home, collection.id)
+  const pinnedFull = home.pinned.length >= MAX_PINNED_COLLECTIONS
+  const save = (patch: Partial<AppearancePrefs>) => applyAppearance(writeAppearance(patch))
   useEffect(() => {
     const previous = document.title
     document.title = `${collection.name} · Jellyflix`
@@ -224,6 +232,16 @@ function CollectionContent({
             onClick={toggleFavorite}
           >
             <HeartIcon filled={collection.favorite} /> {collection.favorite ? t('Favorite') : t('Add to favorites')}
+          </button>
+          <button
+            type="button"
+            className={`btn py-3 ${pinned ? 'border-[var(--color-accent)]/50 text-[var(--color-accent)]' : ''}`}
+            aria-pressed={pinned}
+            disabled={!pinned && pinnedFull}
+            title={!pinned && pinnedFull ? t('Up to {count} collections can be pinned. Unpin one from its own page first.', { count: MAX_PINNED_COLLECTIONS }) : undefined}
+            onClick={() => save({ home: togglePinned(home, collection.id) })}
+          >
+            {pinned ? t('Pinned to home') : t('Pin to home')}
           </button>
         </div>
         {error && (

@@ -23,7 +23,7 @@ fun collectSection(section: SyncSection, v: SyncValues): JSONObject = when (sect
     SyncSection.Appearance -> JSONObject()
         .put("theme", JSONObject().put("canvas", v.look.theme.canvas).put("accent", v.look.theme.accent))
         .put("menu", JSONObject().put("order", JSONArray(v.look.menu.order.map { it.id })).put("hidden", JSONArray(v.look.menu.hidden.map { it.id })))
-        .put("home", JSONObject().put("banner", v.look.home.banner).put("order", JSONArray(v.look.home.order.map { it.id })).put("hidden", JSONArray(v.look.home.hidden.map { it.id })))
+        .put("home", JSONObject().put("banner", v.look.home.banner).put("order", JSONArray(v.look.home.order.map { it.id })).put("hidden", JSONArray(v.look.home.hidden.map { it.id })).put("mergeContinue", v.look.home.mergeContinue).put("pinned", JSONArray(v.look.home.pinned)))
 
     SyncSection.Playback -> JSONObject()
         .put("autoplayNext", v.autoplayNext)
@@ -55,6 +55,8 @@ fun sanitizeSection(section: SyncSection, data: JSONObject?, base: SyncValues): 
                     banner = if (home?.has("banner") == true) home.optBoolean("banner", true) else null,
                     order = strings(home?.optJSONArray("order")),
                     hidden = strings(home?.optJSONArray("hidden")),
+                    mergeContinue = home?.optBoolean("mergeContinue", false),
+                    pinned = strings(home?.optJSONArray("pinned")),
                 ),
             ),
         )
@@ -81,6 +83,7 @@ fun canonicalSection(section: SyncSection, v: SyncValues): String = when (sectio
     SyncSection.Appearance -> listOf(
         v.look.theme.canvas, v.look.theme.accent, v.look.menu.order.joinToString(",") { it.id }, v.look.menu.hidden.map { it.id }.sorted().joinToString(","),
         v.look.home.banner.toString(), v.look.home.order.joinToString(",") { it.id }, v.look.home.hidden.map { it.id }.sorted().joinToString(","),
+        v.look.home.mergeContinue.toString(), v.look.home.pinned.joinToString(","),
     ).joinToString("|")
 
     SyncSection.Playback -> listOf(

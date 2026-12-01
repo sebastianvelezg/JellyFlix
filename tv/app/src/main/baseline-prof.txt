@@ -1,0 +1,19 @@
+# The baseline profile: what the app does at start (and soon after) is compiled ahead of time when it is installed, so the first opening does not
+# run through the interpreter. The rules are broad on purpose, by package: the app's own code, the parts of Compose, Media3 and the Jellyfin SDK that
+# the first screens go through. A profile made by measuring (a macrobenchmark) would be narrower; this one is the cheap start and is checked by
+# tools/measure-tv-start.sh. Lines: H hot, S started at launch, P after launch; L is a class.
+HSPLapp/jellyflix/tv/**->**(**)**
+Lapp/jellyflix/tv/**;
+HSPLandroidx/compose/runtime/**->**(**)**
+HSPLandroidx/compose/ui/**->**(**)**
+HSPLandroidx/compose/foundation/**->**(**)**
+HSPLandroidx/tv/material3/**->**(**)**
+HSPLandroidx/activity/compose/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**
+HSPLcoil3/**->**(**)**
+HSPLorg/jellyfin/sdk/api/client/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Landroidx/compose/runtime/**;
+Landroidx/compose/ui/**;
+Landroidx/compose/foundation/**;
+Landroidx/tv/material3/**;

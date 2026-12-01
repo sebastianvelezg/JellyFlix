@@ -1,6 +1,15 @@
 package app.jellyflix.tv.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +44,19 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 fun SearchScreen(vm: AppViewModel) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val voiceIntent = remember {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+    }
+    val voiceAvailable = remember { voiceIntent.resolveActivity(context.packageManager) != null }
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+        if (result.resultCode == Activity.RESULT_OK && heard.isNotEmpty()) vm.search(heard)
+    }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = vm.query,
             onValueChange = vm::search,
@@ -47,7 +68,7 @@ fun SearchScreen(vm: AppViewModel) {
                 keyboard?.hide()
                 focusManager.moveFocus(FocusDirection.Down)
             }),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp).focusRequester(vm.contentEntry)
+            modifier = Modifier.weight(1f).focusRequester(vm.contentEntry)
                 // Down on the remote goes to the results even while the text field is active (it would otherwise keep the key).
                 .onPreviewKeyEvent { event ->
                     if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) {
@@ -58,6 +79,9 @@ fun SearchScreen(vm: AppViewModel) {
                     }
                 },
         )
+        // Say the search: the TV's own speech recognizer listens and the words are typed into the box. Not shown on a TV without one.
+        if (voiceAvailable) Pill(stringResource(R.string.search_voice), onClick = { voice.launch(voiceIntent) })
+        }
         val results = vm.results
         val (albums, artists) = vm.musicResults
         val titles = results?.filter { it.kind != BaseItemKind.BOX_SET && it.kind != BaseItemKind.MUSIC_VIDEO && !it.isBook && !it.isAudiobook }.orEmpty()

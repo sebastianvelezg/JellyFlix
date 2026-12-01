@@ -25,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.jellyflix.tv.data.HomeLayout
+import app.jellyflix.tv.data.seasonProgress
 import androidx.tv.material3.Text
 import app.jellyflix.tv.AppViewModel
 import app.jellyflix.tv.DetailState
@@ -71,6 +73,7 @@ fun DetailScreen(vm: AppViewModel, state: DetailState) {
                     }
                     item.artist?.let { Text(it, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = Color(0xFFDDDDDD)) }
                     factsLine(item)?.let { Text(it, fontSize = 15.sp, color = Palette.TextDim) }
+                    app.jellyflix.tv.data.ratingsLine(state.ratings)?.let { Text(it, fontSize = 15.sp, color = Palette.Accent) }
                     item.overview?.takeIf { it.isNotBlank() }?.let {
                         Text(it, fontSize = 16.sp, color = Color(0xFFDDDDDD), maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                     }
@@ -100,6 +103,18 @@ fun DetailScreen(vm: AppViewModel, state: DetailState) {
                                     selected = state.selectedSeason?.id == season.id,
                                 )
                             }
+                        }
+                    }
+                }
+                state.selectedSeason?.let { season ->
+                    seasonProgress(season.childCount, season.unplayedCount)?.let { progress ->
+                        item {
+                            Text(
+                                stringResource(R.string.season_progress, progress.watched, progress.total),
+                                fontSize = 15.sp,
+                                color = Palette.TextDim,
+                                modifier = Modifier.padding(horizontal = 48.dp),
+                            )
                         }
                     }
                 }
@@ -151,6 +166,9 @@ private fun Actions(vm: AppViewModel, state: DetailState, playButton: FocusReque
         Pill(playLabel, onClick = { vm.play(item, mediaSourceId = version) }, accent = true, modifier = Modifier.focusRequester(playButton))
         if (!isSeries && item.resumeMs > 0) {
             Pill(stringResource(R.string.start_over), onClick = { vm.play(item, startMs = 0, mediaSourceId = version) })
+        }
+        if (!isSeries && item.kind != BaseItemKind.MUSIC_VIDEO && !item.isChannel) {
+            Pill(stringResource(R.string.together_button), onClick = { vm.openTogether(item) })
         }
         Pill(
             stringResource(if (item.played) R.string.mark_unwatched else R.string.mark_watched),
@@ -296,6 +314,12 @@ fun CollectionScreen(vm: AppViewModel, state: DetailState) {
                             onClick = { target?.let { vm.playThrough(members.orEmpty(), it) } },
                             accent = true,
                             modifier = Modifier.focusRequester(playButton),
+                        )
+                        val pinned = vm.appearance.home.isPinned(HomeLayout.pinKey(item.id))
+                        val full = !pinned && vm.appearance.home.pinned.size >= HomeLayout.MAX_PINNED
+                        Pill(
+                            stringResource(if (pinned) R.string.collection_pinned else if (full) R.string.collection_pin_full else R.string.collection_pin),
+                            onClick = { if (!full) vm.togglePin(item) },
                         )
                     }
                 }
