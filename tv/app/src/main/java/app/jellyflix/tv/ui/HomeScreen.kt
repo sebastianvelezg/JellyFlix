@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
@@ -47,6 +48,8 @@ fun HomeScreen(vm: AppViewModel) {
     val libs = vm.libs
     val lineup = home.lineup
     val layout = vm.appearance.home
+    // "Next up" shares the "Continue watching" row when the layout says so, and that row is on.
+    val merged = layout.mergeContinue && HomeRow.Continue !in layout.hidden
 
     // Rows that scroll into view stop below the top bar instead of sliding under it.
     val density = LocalDensity.current
@@ -70,10 +73,16 @@ fun HomeScreen(vm: AppViewModel) {
             // The rows come in the order chosen in Settings, Appearance; the ones turned off are not drawn.
             for (id in layout.visible) when (id) {
                 HomeRow.Discover -> item(key = "discover") { Discover(vm) }
-                HomeRow.Continue -> row(vm, R.string.row_continue, home.continueRow, landscape = true)
-                HomeRow.NextUp -> row(vm, R.string.row_next_up, home.nextUp, landscape = true)
+                // Merged: what was left half-way, then the next episodes (the ones not already there).
+                HomeRow.Continue -> if (merged) {
+                    row(vm, if (home.continueRow.isEmpty()) R.string.row_next_up else R.string.row_continue, home.continueRow + home.nextUp.filter { n -> home.continueRow.none { it.id == n.id } }, landscape = true)
+                } else {
+                    row(vm, R.string.row_continue, home.continueRow, landscape = true)
+                }
+                HomeRow.NextUp -> if (!merged) row(vm, R.string.row_next_up, home.nextUp, landscape = true)
                 HomeRow.NewSinceVisit -> row(vm, R.string.row_since_visit, home.sinceVisit)
                 HomeRow.Upcoming -> if (home.upcoming.isNotEmpty()) item(key = "upcoming") { UpcomingRow(vm, home.upcoming) }
+                HomeRow.NowOnTv -> if (vm.modules.channelsReady) item(key = "nowOnTv") { NowOnTvRow(vm) }
                 HomeRow.WatchLater -> row(vm, R.string.row_watch_later, home.watchLater)
                 HomeRow.Playlists -> if (home.playlists.isNotEmpty()) item(key = "playlists") { PlaylistsRow(vm, home.playlists) }
                 HomeRow.Because -> for (rec in home.because) {
@@ -85,6 +94,9 @@ fun HomeScreen(vm: AppViewModel) {
                 HomeRow.LatestMovies -> row(vm, R.string.row_new_movies, home.newMovies)
                 HomeRow.Favorites -> row(vm, R.string.row_favorites, home.favorites)
                 HomeRow.Collections -> row(vm, R.string.row_collections, home.collections)
+                HomeRow.Pinned -> for (pin in home.pinned.filter { it.id in layout.pinned }) {
+                    item(key = "pinned-${pin.id}") { MediaRow(vm, pin.name, pin.items, landscape = false) }
+                }
                 HomeRow.NewSeries -> row(vm, R.string.row_new_series, home.newSeries)
                 HomeRow.NewAnime -> row(vm, R.string.row_new_anime, home.newAnime)
                 HomeRow.NewMusicVideos -> row(vm, R.string.row_new_music_videos, home.newMusicVideos, landscape = true)
@@ -117,6 +129,24 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
 ) {
     if (items.isEmpty()) return
     item(key = title) { MediaRow(vm, stringResource(title), items, landscape) }
+}
+
+/** The retro TV channels that are on the air now (modules container), each a button that tunes in. */
+@Composable
+private fun NowOnTvRow(vm: AppViewModel) {
+    val modules = vm.modules
+    LaunchedEffect(Unit) { modules.loadChannels() }
+    val live = modules.channels.filter { it.now != null && !it.now.unavailable }.sortedBy { it.number }.take(14)
+    if (live.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionTitle(stringResource(R.string.row_now_on_tv))
+        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(live.size, key = { live[it].id }) { index ->
+                val channel = live[index]
+                Pill(listOfNotNull(channel.name, channel.now?.title).joinToString(" · "), onClick = { modules.tune(channel) })
+            }
+        }
+    }
 }
 
 /** Episodes of the series you follow that are about to air, soonest first; choosing one opens its series. */

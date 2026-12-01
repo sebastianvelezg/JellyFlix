@@ -18,6 +18,14 @@ export interface TrackOption {
   label: string
   language?: string
   isDefault: boolean
+  /** A subtitle track in a styled format (`.ass` / `.ssa`): it has colours, positions and fonts of its own that WebVTT would lose. */
+  styled?: boolean
+}
+
+/** A font stored inside the video file (an MKV attachment); styled subtitles ask for the fonts they were made with. */
+export interface FontAttachment {
+  index: number
+  fileName: string
 }
 
 /** Everything the player needs to start one stream. URLs never contain credentials. */
@@ -33,6 +41,8 @@ export interface PlaybackPlan {
   durationTicks?: number
   audioTracks: TrackOption[]
   subtitleTracks: TrackOption[]
+  /** Fonts that came with the file, for styled subtitles. */
+  fonts?: FontAttachment[]
   /** The audio track the server will actually deliver (undefined if the file has none). */
   audioIndex?: number
   defaultAudioIndex?: number
@@ -106,7 +116,28 @@ function describeStream(stream: MediaStream, kind: 'audio' | 'subtitle'): TrackO
     label,
     language: stream.Language ?? undefined,
     isDefault: stream.IsDefault ?? false,
+    ...(kind === 'subtitle' && isStyledCodec(stream.Codec) ? { styled: true } : {}),
   }
+}
+
+/** Whether a subtitle codec is one of the styled formats (SubStation Alpha). */
+export function isStyledCodec(codec?: string | null): boolean {
+  return /^(ass|ssa)$/i.test(codec ?? '')
+}
+
+const FONT_FILE = /\.(ttf|otf|ttc|woff2?)$/i
+const MAX_FONTS = 40
+
+/** The fonts attached to a media source, in the order the file lists them. */
+export function fontAttachments(source: { MediaAttachments?: Array<{ Index?: number; FileName?: string | null; MimeType?: string | null }> | null }): FontAttachment[] {
+  const found: FontAttachment[] = []
+  for (const a of source.MediaAttachments ?? []) {
+    if (typeof a.Index !== 'number' || !a.FileName) continue
+    if (!FONT_FILE.test(a.FileName) && !/font/i.test(a.MimeType ?? '')) continue
+    found.push({ index: a.Index, fileName: a.FileName })
+    if (found.length >= MAX_FONTS) break
+  }
+  return found
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -154,6 +185,7 @@ export function buildPlan(args: {
     durationTicks: source.RunTimeTicks ?? undefined,
     audioTracks,
     subtitleTracks,
+    fonts: fontAttachments(source),
     defaultAudioIndex,
     mediaType,
     liveStreamId: source.LiveStreamId ?? undefined,

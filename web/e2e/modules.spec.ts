@@ -220,6 +220,15 @@ test('with the container: a Modules tab, channels made in one go, and tuning in 
   await page.getByRole('region', { name: /^Playing / }).getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/modules\/channels$/)
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false)
+
+  // Home has a row of what is on the air now, and a channel in it tunes in.
+  await page.goto('/#/')
+  await page.reload()
+  const onAir = page.getByRole('region', { name: 'Now on Retro TV' })
+  await onAir.scrollIntoViewIfNeeded()
+  await expect(onAir.getByRole('button', { name: 'Watch Action' })).toBeVisible()
+  await onAir.getByRole('button', { name: 'Watch Action' }).click()
+  await expect(page).toHaveURL(/#\/channel\//)
 })
 
 test('Match on phones: the screen opens a lobby with a QR code, a phone joins by the link, the host starts it, the phone swipes, and the screen plays the winner and shows how it went', async ({ page, browser }) => {

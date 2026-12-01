@@ -114,3 +114,6 @@ export {
   textOf,
   unpack,
 } from './zip'
+
+// Styled subtitles: the video API of the SDK is big, so the player's lazy code asks for it here and not in the index.
+export { fetchFontAttachments, fetchSubtitleAss } from './subtitlesStyled'

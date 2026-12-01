@@ -5,6 +5,8 @@ import android.util.Log
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.artistApi
 import org.jellyfin.sdk.api.client.extensions.authenticationApi
@@ -13,6 +15,7 @@ import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.instantMixApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.localizationApi
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
 import org.jellyfin.sdk.api.client.extensions.lyricApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
@@ -55,6 +58,8 @@ import org.jellyfin.sdk.model.api.PlayMessage
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.api.PlaystateMessage
+import kotlinx.coroutines.flow.mapNotNull
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -87,7 +92,8 @@ private const val RECENT_LIMIT = 20
 private const val SCREENSAVER_PICTURES = 40
 
 /** The most collections listed to find which one holds a title (one request; a big library has a few hundred). */
-private const val MAX_COLLECTIONS_INDEXED = 1000
+private const val MAX_KIDS_SERIES = 5000
+        const val MAX_COLLECTIONS_INDEXED = 1000
 
 /** A position under this is "not started", so a stray click does not force a resume. */
 const val MIN_RESUME_MS = 10_000L
@@ -121,6 +127,9 @@ class JellyfinRepository(context: Context) {
 
     // One client per session, so a screen's dozen requests share the same connections instead of building a client each.
     private var cachedApi: Triple<String, String, ApiClient>? = null
+
+    /** Watch together with others (see [SyncPlayApi]). */
+    val syncPlay = SyncPlayApi(::api)
 
     @Synchronized
     private fun api(session: Session): ApiClient {
@@ -260,7 +269,7 @@ class JellyfinRepository(context: Context) {
                                 limit = limit,
                                 fields = if (rich) richFields else null,
                                 enableTotalRecordCount = false,
-                            ).content.items.map { toItem(api, it) }
+                            ).content.items.shown().map { toItem(api, it) }
                         }.onFailure { Log.w(TAG, "Could not load the newest $kinds", it) }.getOrDefault(emptyList())
                     }
                 }.map { it.await() }
@@ -286,7 +295,7 @@ class JellyfinRepository(context: Context) {
                                 limit = 20,
                                 fields = richFields,
                                 enableTotalRecordCount = false,
-                            ).content.items.map { toItem(api, it) }.filter { it.backdropUrl != null }
+                            ).content.items.shown().map { toItem(api, it) }.filter { it.backdropUrl != null }
                             val strict = ask(true)
                             if (strict.size >= 8) strict else strict + ask(false)
                         }.onFailure { Log.w(TAG, "Could not load featured $kind", it) }.getOrDefault(emptyList())
@@ -331,7 +340,7 @@ class JellyfinRepository(context: Context) {
         fun read(kind: BaseItemKind) = async {
             runCatching {
                 api.libraryApi.getResumeItems(userId = userId, limit = 16, includeItemTypes = listOf(kind), enableTotalRecordCount = false).content.items
-                    .map { toItem(api, it) }
+                    .shown().map { toItem(api, it) }
             }.onFailure { Log.w(TAG, "Could not load resume items", it) }.getOrDefault(emptyList())
         }
         val movies = read(BaseItemKind.MOVIE)
@@ -345,7 +354,7 @@ class JellyfinRepository(context: Context) {
         // A series left alone for longer than the window is not offered again (0 days: no limit).
         val cutoff = window.days.takeIf { it > 0 }?.let { java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusDays(it.toLong()) }
         return runCatching {
-            api.showApi.getNextUp(userId = userId(session), limit = 20, nextUpDateCutoff = cutoff, enableTotalRecordCount = false).content.items.map { toItem(api, it) }
+            api.showApi.getNextUp(userId = userId(session), limit = 20, nextUpDateCutoff = cutoff, enableTotalRecordCount = false).content.items.shown().map { toItem(api, it) }
         }.onFailure { Log.w(TAG, "Could not load next up", it) }.getOrDefault(emptyList())
     }
 
@@ -368,7 +377,7 @@ class JellyfinRepository(context: Context) {
             hasParentalRating = if (rating.rating != null) true else null,
             limit = SCREENSAVER_PICTURES,
             enableTotalRecordCount = false,
-        ).content.items.map { toItem(api, it) }.filter { it.backdropUrl != null }
+        ).content.items.shown().map { toItem(api, it) }.filter { it.backdropUrl != null }
     }
 
     /** A random movie, unwatched if there is one, from any movie library. */
@@ -385,7 +394,7 @@ class JellyfinRepository(context: Context) {
                 limit = 1,
                 fields = richFields,
                 enableTotalRecordCount = false,
-            ).content.items.firstOrNull()
+            ).content.items.shown().firstOrNull()
             if (item != null) return toItem(api, item)
         }
         return null
@@ -405,11 +414,11 @@ class JellyfinRepository(context: Context) {
                 limit = 8,
                 fields = richFields,
                 enableTotalRecordCount = false,
-            ).content.items
+            ).content.items.shown()
             for (dto in candidates) {
                 val episodes = runCatching {
                     api.showApi.getEpisodes(seriesId = dto.id, userId = userId(session), limit = 30).content.items
-                        .map { toItem(api, it) }.filter { it.seasonNumber != 0 }
+                        .shown().map { toItem(api, it) }.filter { it.seasonNumber != 0 }
                 }.getOrDefault(emptyList())
                 val first = episodes.firstOrNull() ?: continue
                 if (episodes.none { it.played || it.resumeMs > 0 }) return FreshSeries(toItem(api, dto), first)
@@ -464,7 +473,7 @@ class JellyfinRepository(context: Context) {
             is4k = narrowedBy.only4k.takeIf { it },
             enableTotalRecordCount = withTotal,
         ).content
-        return Page(result.items.map { toItem(api, it) }, result.totalRecordCount.takeIf { withTotal })
+        return Page(result.items.shown().map { toItem(api, it) }, result.totalRecordCount.takeIf { withTotal })
     }
 
     /** How many titles sort before [letter] ("B" counts every title that starts with A, a digit or a symbol): where that letter starts. */
@@ -520,7 +529,7 @@ class JellyfinRepository(context: Context) {
             sortOrder = listOf(SortOrder.ASCENDING),
             limit = limit,
             enableTotalRecordCount = false,
-        ).content.items.map { toItem(api, it) }
+        ).content.items.shown().map { toItem(api, it) }
     }
 
     // ---- Playlists of movies and episodes and "Watch later" -------------------------------------------------------
@@ -547,7 +556,7 @@ class JellyfinRepository(context: Context) {
 
     suspend fun playlistEntries(session: Session, playlistId: UUID): List<PlaylistEntry> {
         val api = api(session)
-        return api.playlistApi.getPlaylistItems(playlistId = playlistId, userId = userId(session), limit = 500).content.items
+        return api.playlistApi.getPlaylistItems(playlistId = playlistId, userId = userId(session), limit = 500).content.items.shown()
             .mapNotNull { dto -> dto.playlistItemId?.let { PlaylistEntry(it, toItem(api, dto)) } }
     }
 
@@ -610,7 +619,7 @@ class JellyfinRepository(context: Context) {
             limit = limit,
             fields = listOf(ItemFields.CHILD_COUNT),
             enableTotalRecordCount = false,
-        ).content.items.map { toItem(api, it) }
+        ).content.items.shown().map { toItem(api, it) }
     }
 
     /**
@@ -661,7 +670,7 @@ class JellyfinRepository(context: Context) {
             .map { Recommendations.Seed(it.id, it.name.orEmpty()) }
 
         suspend fun similarTo(seed: Recommendations.Seed): List<MediaItem> =
-            runCatching { api.libraryApi.getSimilarItems(itemId = seed.id, userId = userId, limit = 24).content.items.map { toItem(api, it) } }
+            runCatching { api.libraryApi.getSimilarItems(itemId = seed.id, userId = userId, limit = 24).content.items.shown().map { toItem(api, it) } }
                 .getOrDefault(emptyList())
         val watchedLists = watchedSeeds.map { async { similarTo(it) } }
         val likedLists = likedSeeds.map { async { similarTo(it) } }
@@ -712,7 +721,7 @@ class JellyfinRepository(context: Context) {
             sortOrder = listOf(SortOrder.ASCENDING),
             limit = 500,
             enableTotalRecordCount = false,
-        ).content.items.map { toItem(api, it) }
+        ).content.items.shown().map { toItem(api, it) }
     }
 
     /** Subtitles of one video in one language, from the server's subtitle plugin, best first. Empty when nothing was found. */
@@ -739,6 +748,22 @@ class JellyfinRepository(context: Context) {
         api(session).subtitleApi.downloadRemoteSubtitles(itemId = itemId, subtitleId = subtitleId)
     }
 
+    /**
+     * The pinned collections of Home: each one's name and titles. A collection that is gone, or that Kids mode leaves empty, has no row;
+     * one that cannot be read does not stop the others.
+     */
+    suspend fun pinnedRows(session: Session, ids: List<String>): List<PinnedRow> = coroutineScope {
+        ids.map { id ->
+            async {
+                runCatching {
+                    val uuid = HomeLayout.uuidOf(id) ?: return@runCatching null
+                    val collection = details(session, uuid)
+                    PinnedRow(id, collection.title, collectionItems(session, uuid))
+                }.getOrNull()?.takeIf { it.items.isNotEmpty() }
+            }
+        }.awaitAll().filterNotNull()
+    }
+
     /** What is in a collection, oldest first so a saga reads in order. */
     suspend fun collectionItems(session: Session, id: UUID): List<MediaItem> {
         val api = api(session)
@@ -748,7 +773,7 @@ class JellyfinRepository(context: Context) {
             sortBy = listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME),
             sortOrder = listOf(SortOrder.ASCENDING),
             enableTotalRecordCount = false,
-        ).content.items.map { toItem(api, it) }.sortedBy { it.year ?: Int.MAX_VALUE }
+        ).content.items.shown().map { toItem(api, it) }.sortedBy { it.year ?: Int.MAX_VALUE }
     }
 
     /** Movies and series a person is credited in, newest first. */
@@ -763,7 +788,7 @@ class JellyfinRepository(context: Context) {
             sortOrder = listOf(SortOrder.DESCENDING),
             limit = 120,
             enableTotalRecordCount = false,
-        ).content.items.map { toItem(api, it) }
+        ).content.items.shown().map { toItem(api, it) }
     }
 
     /** Albums and artists matching the text. */
@@ -795,7 +820,7 @@ class JellyfinRepository(context: Context) {
             recursive = true,
             limit = 40,
             enableTotalRecordCount = false,
-        ).content.items.map { toItem(api, it) }
+        ).content.items.shown().map { toItem(api, it) }
     }
 
     /** The full record of one title (the lists leave out the overview and genres). */
@@ -808,15 +833,55 @@ class JellyfinRepository(context: Context) {
         )
     }
 
+    /**
+     * Puts the place a title had before a channel played it back (see [shouldPutBack] for when it does not). Returns whether it did.
+     */
+    suspend fun restoreResumePosition(session: Session, id: UUID, previousMs: Long, playedMs: Long, runtimeMs: Long): Boolean {
+        if (runtimeMs > 0 && playedMs.toDouble() / runtimeMs >= WATCHED_FRACTION) return false
+        val now = (api(session).userDataApi.getItemUserData(itemId = id, userId = userId(session)).content.playbackPositionTicks ?: 0L) / 10_000
+        if (!shouldPutBack(now, previousMs, playedMs, runtimeMs)) return false
+        setResumePosition(session, id, previousMs * 10_000)
+        return true
+    }
+
     /** The trailers of a title that are files on the server, ready to play. */
     suspend fun localTrailers(session: Session, id: UUID): List<MediaItem> {
         val api = api(session)
-        return api.libraryApi.getLocalTrailers(itemId = id, userId = userId(session)).content.map { toItem(api, it) }
+        return api.libraryApi.getLocalTrailers(itemId = id, userId = userId(session)).content.shown().map { toItem(api, it) }
     }
 
     suspend fun details(session: Session, id: UUID): MediaItem {
         val api = api(session)
         return toItem(api, api.libraryApi.getItem(itemId = id, userId = userId(session)).content)
+    }
+
+    // ---- Kids mode ----------------------------------------------------------------------------------------------
+
+    /** The age ratings the server knows, as (name, number) pairs, for choosing the limit. */
+    suspend fun parentalRatings(session: Session): List<Pair<String, Int>> =
+        api(session).localizationApi.getParentalRatings().content
+            .mapNotNull { r -> val name = r.name; val value = r.value; if (!name.isNullOrBlank() && value != null) name to value else null }
+
+    /**
+     * The limit for [ratingName], read from the server: the number of every rating (so a title's rating is ranked as the server ranks it) and
+     * the series that pass (their episodes follow them). Null when the server does not give its ratings or does not know that one, in which
+     * case Kids mode is not turned on: it would block everything, or nothing, and look as if it worked.
+     */
+    suspend fun kidsGuard(session: Session, ratingName: String): KidsGuard? {
+        val api = api(session)
+        val list = parentalRatings(session)
+        val ratings = list.associate { it.first.trim().lowercase() to it.second }
+        val max = ratings[ratingName.trim().lowercase()] ?: return null
+        val series = api.libraryApi.getItems(
+            userId = userId(session),
+            includeItemTypes = listOf(BaseItemKind.SERIES),
+            recursive = true,
+            maxOfficialRating = ratingName,
+            hasParentalRating = true,
+            limit = MAX_KIDS_SERIES,
+            enableTotalRecordCount = false,
+        ).content.items.map { it.id.toString().normalizedId() }.toSet()
+        return KidsGuard(ratingName, max, ratings, series)
     }
 
     // ---- Playback Reporting -------------------------------------------------------------------------------------
@@ -917,6 +982,7 @@ class JellyfinRepository(context: Context) {
             }.map { it.await() }.flatten()
         }
         return found
+            .shown()
             .mapNotNull { dto -> dto.dateCreated?.toEpochMs()?.takeIf { it > sinceMs }?.let { it to dto } }
             .sortedByDescending { it.first }
             .take(limit)
@@ -928,7 +994,7 @@ class JellyfinRepository(context: Context) {
         val api = api(session)
         return runCatching {
             sortedUpcoming(
-                api.showApi.getUpcomingEpisodes(userId = userId(session), limit = limit).content.items.map {
+                api.showApi.getUpcomingEpisodes(userId = userId(session), limit = limit).content.items.shown().map {
                     UpcomingEpisode(toItem(api, it), it.premiereDate?.toEpochMs())
                 },
             )
@@ -1007,7 +1073,7 @@ class JellyfinRepository(context: Context) {
                 enableTotalRecordCount = false,
             ).content.items
         }.onFailure { Log.w(TAG, "Could not list the collections", it) }.getOrNull() ?: return null
-        return boxes.mapNotNull { box ->
+        return boxes.shown().mapNotNull { box ->
             box.providerIds?.get("Tmdb")?.takeIf { it.isNotBlank() }?.let { it to toItem(api, box) }
         }.toMap()
     }
@@ -1028,7 +1094,7 @@ class JellyfinRepository(context: Context) {
 
     suspend fun seasons(session: Session, seriesId: UUID): List<MediaItem> {
         val api = api(session)
-        return api.showApi.getSeasons(seriesId = seriesId, userId = userId(session)).content.items.map { toItem(api, it) }
+        return api.showApi.getSeasons(seriesId = seriesId, userId = userId(session)).content.items.shown().map { toItem(api, it) }
     }
 
     suspend fun episodes(session: Session, seriesId: UUID, seasonId: UUID): List<MediaItem> {
@@ -1038,17 +1104,17 @@ class JellyfinRepository(context: Context) {
             userId = userId(session),
             seasonId = seasonId,
             fields = listOf(ItemFields.OVERVIEW),
-        ).content.items.map { toItem(api, it) }
+        ).content.items.shown().map { toItem(api, it) }
     }
 
     /** What to play when a series is chosen: the next unwatched episode, else the first one. */
     suspend fun episodeToPlay(session: Session, seriesId: UUID): MediaItem? {
         val api = api(session)
         val next = runCatching {
-            api.showApi.getNextUp(userId = userId(session), seriesId = seriesId, limit = 1, enableTotalRecordCount = false).content.items.firstOrNull()
+            api.showApi.getNextUp(userId = userId(session), seriesId = seriesId, limit = 1, enableTotalRecordCount = false).content.items.shown().firstOrNull()
         }.getOrNull()
         val episode = next ?: runCatching {
-            api.showApi.getEpisodes(seriesId = seriesId, userId = userId(session), limit = 1).content.items.firstOrNull()
+            api.showApi.getEpisodes(seriesId = seriesId, userId = userId(session), limit = 1).content.items.shown().firstOrNull()
         }.getOrNull()
         return episode?.let { toItem(api, it) }
     }
@@ -1059,7 +1125,7 @@ class JellyfinRepository(context: Context) {
         val api = api(session)
         return runCatching {
             api.showApi.getEpisodes(seriesId = seriesId, userId = userId(session), startItemId = episode.id, limit = 2)
-                .content.items.firstOrNull { it.id != episode.id }?.let { toItem(api, it) }
+                .content.items.shown().firstOrNull { it.id != episode.id }?.let { toItem(api, it) }
         }.getOrNull()
     }
 
@@ -1137,6 +1203,7 @@ class JellyfinRepository(context: Context) {
             trackNumber = dto.indexNumber ?: number,
             durationMs = dto.runTimeTicks?.div(10_000),
             coverUrl = if (own != null) cover(api, dto.id, own) else dto.albumId?.let { cover(api, it, dto.albumPrimaryImageTag) },
+            normalizationGain = dto.normalizationGain,
         )
     }
 
@@ -1485,6 +1552,7 @@ class JellyfinRepository(context: Context) {
             subtitleIndex = chosenSubtitle,
             subtitleUrl = external?.deliveryUrl?.let { session.serverUrl + it },
             subtitleLanguage = external?.language,
+            subtitleStyled = isStyledSubtitleFile(external?.deliveryUrl),
             startMs = startMs,
             liveStreamId = source.liveStreamId?.takeIf { it.isNotBlank() },
             directAllowed = directAllowed,
@@ -1600,7 +1668,7 @@ class JellyfinRepository(context: Context) {
             audioStreamIndex = audioIndex,
             subtitleStreamIndex = subtitleIndex,
             maxStreamingBitrate = limits.maxBitrate,
-            deviceProfile = deviceProfile(limits.avoidAudio),
+            deviceProfile = deviceProfile(limits.avoidAudio, limits.styledSubtitles),
             enableDirectPlay = directAllowed,
             enableDirectStream = directAllowed,
             enableTranscoding = limits.transcodeAllowed,
@@ -1609,7 +1677,8 @@ class JellyfinRepository(context: Context) {
     ).content
 
     /** What this TV can play, taken from the TV itself (see [buildDeviceProfile]). */
-    private fun deviceProfile(avoidAudio: Set<String> = emptySet()): DeviceProfile = buildDeviceProfile(TvCapabilities.get(appContext), avoidAudio)
+    private fun deviceProfile(avoidAudio: Set<String> = emptySet(), styledSubtitles: Boolean = true): DeviceProfile =
+        buildDeviceProfile(TvCapabilities.get(appContext), avoidAudio, styledSubtitles)
 
     /** Lines describing what this TV was found to play, for Settings. */
     fun capabilitySummary(): List<String> = TvCapabilities.get(appContext).summary()
@@ -1679,10 +1748,48 @@ class JellyfinRepository(context: Context) {
 
     private fun MediaStream.toTrack(): Track {
         val label = displayTitle ?: listOfNotNull(language, codec).joinToString(" ").ifBlank { "Track $index" }
-        return Track(index = index, label = label, language = language)
+        return Track(index = index, label = label, language = language, text = type != MediaStreamType.SUBTITLE || isTextSubtitleStream)
     }
 
+    /**
+     * The lines of a subtitle track of [plan]'s title, as the server converts them to WebVTT, for the second line of subtitles. Empty when
+     * the file is too big or cannot be read; the video does not depend on it.
+     */
+    suspend fun secondSubtitle(session: Session, plan: PlaybackPlan, trackIndex: Int): List<SubtitleCue> = withContext(Dispatchers.IO) {
+        val auth = "MediaBrowser Client=\"Jellyflix TV\", Device=\"TV\", DeviceId=\"$deviceId\", Version=\"${app.jellyflix.tv.BuildConfig.VERSION_NAME}\", Token=\"${session.accessToken}\""
+        val url = "${session.serverUrl}/Videos/${plan.item.id}/${plan.mediaSourceId}/Subtitles/$trackIndex/0/Stream.vtt"
+        runCatching {
+            plainHttp.newCall(okhttp3.Request.Builder().url(url).header("Authorization", auth).build()).execute().use { response ->
+                if (!response.isSuccessful) return@use emptyList()
+                val source = response.body?.source() ?: return@use emptyList()
+                source.request(SECOND_SUBTITLE_MAX_BYTES + 1)
+                if (source.buffer.size > SECOND_SUBTITLE_MAX_BYTES) emptyList() else parseSubtitleCues(source.readUtf8())
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /**
+     * Kids mode: the limit now in force on this TV (null: none). Titles above it are left out of every list ([shown]) and, as a last line,
+     * [toItem] refuses to make a title of one, so a list that forgot to ask could never put it on a screen.
+     */
+    @Volatile
+    var kids: KidsGuard? = null
+
+    /** A list of the server's titles without the ones Kids mode blocks (all of them when it is off). */
+    private fun List<BaseItemDto>.shown(): List<BaseItemDto> {
+        val guard = kids ?: return this
+        return filterNot { it.blockedFor(guard) }
+    }
+
+    private fun BaseItemDto.blockedFor(guard: KidsGuard): Boolean =
+        blockedByKids(type.serialName, officialRating, id.toString(), seriesId?.toString(), guard)
+
     private fun toItem(api: ApiClient, dto: BaseItemDto): MediaItem {
+        kids?.let { if (dto.blockedFor(it)) throw KidsBlockedException() }
+        return buildItem(api, dto)
+    }
+
+    private fun buildItem(api: ApiClient, dto: BaseItemDto): MediaItem {
         val isEpisode = dto.type == BaseItemKind.EPISODE
         val tags = dto.imageTags.orEmpty()
         fun image(type: ImageType, width: Int): String? {
@@ -1734,9 +1841,11 @@ class JellyfinRepository(context: Context) {
             seasonNumber = dto.parentIndexNumber,
             lastPlayedAt = data?.lastPlayedDate?.toEpochSecond(java.time.ZoneOffset.UTC)?.times(1000),
             childCount = dto.childCount,
+            unplayedCount = data?.unplayedItemCount,
             versions = versionOptions(dto),
             playsAs = playsAsBySource(dto),
             tmdbCollection = dto.providerIds?.get("TmdbCollection")?.takeIf { it.isNotBlank() },
+            tmdbId = dto.providerIds?.get("Tmdb")?.takeIf { it.length in 1..9 && it.all(Char::isDigit) }?.toIntOrNull()?.takeIf { it > 0 },
             localTrailers = dto.localTrailerCount ?: 0,
             youtubeTrailer = dto.remoteTrailers.orEmpty().firstNotNullOfOrNull { Trailers.youtubeWatchUrl(it.url) },
             artist = artist,
@@ -1793,4 +1902,7 @@ class JellyfinRepository(context: Context) {
 }
 
 /** The title cannot be played as it is on this TV, and Settings says the server must not convert it. */
+/** A title that Kids mode does not let through was asked for. It looks, to the screens, like a title that cannot be opened. */
+class KidsBlockedException : IllegalStateException("This title is not available in Kids mode")
+
 class DirectOnlyException : IllegalStateException("This title cannot be played as it is on this TV")

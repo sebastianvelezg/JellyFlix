@@ -83,6 +83,21 @@ class SessionStore(context: Context, private val vault: TokenVault = KeystoreVau
             prefs.edit { putString(key, encodeSeriesTracks(value)) }
         }
 
+    /** The places that a channel moved and that still have to be put back (see [ChannelPending]); for every account of this TV. */
+    var channelPending: String?
+        get() = prefs.getString("channelPending", null)
+        set(value) {
+            prefs.edit { if (value == null) remove("channelPending") else putString("channelPending", value) }
+        }
+
+    /** The highest age rating the account in use may watch on this TV ("PG"), or null when Kids mode is off for it. */
+    var kidsRating: String?
+        get() = own("kids")?.let { prefs.getString(it, null) }?.takeIf { it.isNotBlank() }
+        set(value) {
+            val key = own("kids") ?: return
+            prefs.edit { if (value == null) remove(key) else putString(key, value) }
+        }
+
     /** What the account in use has hidden from "Continue watching" and "Next up" (see [HiddenItems]). */
     var hidden: HiddenItems
         get() = own("hidden")?.let { HiddenItems.decode(prefs.getString(it, null)) } ?: HiddenItems()

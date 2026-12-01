@@ -44,6 +44,7 @@ export function registerMatchRoutes(router: Router, service: MatchService, clock
     return service.choose(ctx.user!, ctx.params.id as string, text(o.cardId, 'The card', 64), clock(), typeof o.as === 'string' ? o.as.slice(0, 80) : undefined)
   })
   router.post('/v1/match/rooms/:id/again', 'user', (ctx) => service.again(ctx.user!, ctx.params.id as string, clock()))
+  router.post('/v1/match/rooms/:id/save', 'user', (ctx) => service.saveFinalists(ctx.user!, ctx.params.id as string, clock()))
   router.post('/v1/match/rooms/:id/end', 'user', (ctx) => service.end(ctx.user!, ctx.params.id as string, clock()))
   router.delete('/v1/match/rooms/:id', 'user', (ctx) => {
     service.leave(ctx.user!, ctx.params.id as string, clock())

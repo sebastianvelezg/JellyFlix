@@ -23,13 +23,15 @@ export interface PlayerKeyActions {
   skipSegment: () => void
   canPip: boolean
   togglePip: () => void
+  /** Shows or hides the playback info (how the file is delivered, dropped frames). */
+  toggleInfo: () => void
   back: () => void
 }
 
 /**
  * The keyboard of the full-screen player. Space or K play and pause, J and L (or the arrows) jump ten seconds, up and down change the
  * volume, 0 to 9 jump to a tenth of the video, M mute, F full screen, C subtitles, Z and X move the subtitles earlier and later, N the
- * next title, S skip the intro or credits, P picture in picture, Escape leaves.
+ * next title, S skip the intro or credits, P picture in picture, I the playback info, Escape leaves.
  */
 export function handlePlayerKey(event: KeyboardEvent<HTMLDivElement>, a: PlayerKeyActions): void {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
@@ -102,6 +104,9 @@ export function handlePlayerKey(event: KeyboardEvent<HTMLDivElement>, a: PlayerK
       break
     case 'p':
       if (a.canPip) a.togglePip()
+      break
+    case 'i':
+      a.toggleInfo()
       break
     case 'Escape':
       if (!document.fullscreenElement) a.back()

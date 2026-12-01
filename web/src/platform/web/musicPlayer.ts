@@ -4,6 +4,13 @@ import {
   coverUrl,
   currentTrack,
   cycleRepeat,
+  dbToFactor,
+  EQ_BANDS,
+  eqGainsFor,
+  eqPreampDb,
+  FLAT_GAINS,
+  isFlatEq,
+  levelingFactor,
   enqueue,
   jumpTo,
   negotiatePlayback,
@@ -105,7 +112,25 @@ export class MusicPlayer {
   /** Once a song's sound runs through the analyser it must keep being loaded that way, or it would play silent. */
   private corsSticky = false
   private readonly corsLoaded = new WeakSet<HTMLAudioElement>()
-  private graph: { ctx: AudioContext; analyser: AnalyserNode; connected: WeakSet<HTMLAudioElement> } | null = null
+  private graph: {
+    ctx: AudioContext
+    analyser: AnalyserNode
+    /** Where every song's sound enters: the preamp of the equalizer. */
+    input: GainNode
+    filters: BiquadFilterNode[]
+    /** Whether the sound runs through the filters (only while a band is moved); otherwise it goes straight to the analyser. */
+    routed: boolean
+    connected: WeakSet<HTMLAudioElement>
+  } | null = null
+  /** The visualizer is on. */
+  private visualizerOn: boolean
+  /** The equalizer moves at least one band: the sound runs through the audio graph for it. */
+  private eqActive = false
+  /** The equalizer's gains now (decibels per band). */
+  private eqGains: number[] = [...FLAT_GAINS]
+  /** Whether songs are brought to about the same loudness, and the factor each element's song is multiplied by. */
+  private leveling = false
+  private readonly levels = new WeakMap<HTMLAudioElement, number>()
 
   constructor(
     private readonly session: Session,
@@ -117,7 +142,11 @@ export class MusicPlayer {
     const prefs = readPlayerPrefs()
     this.volume = prefs.volume
     this.muted = prefs.muted
-    this.analysis = prefs.visualizer
+    this.visualizerOn = prefs.visualizer
+    this.eqGains = eqGainsFor(prefs.eqPreset, prefs.eqCustom)
+    this.eqActive = !isFlatEq(this.eqGains)
+    this.leveling = prefs.volumeLeveling
+    this.analysis = this.visualizerOn || this.eqActive
     this.state = { queue: null, status: 'idle', buffering: false, error: null, duration: 0, volume: prefs.volume, muted: prefs.muted, sleep: null }
     this.syncElements()
   }
@@ -287,12 +316,23 @@ export class MusicPlayer {
     writePlayerPrefs({ volume: this.volume, muted: this.muted })
   }
 
+  /** The volume an element plays at: the viewer's choice times what leveling takes off the song it holds. */
+  private volumeOf(el: HTMLAudioElement, fade = 1): number {
+    return this.volume * (this.levels.get(el) ?? 1) * fade
+  }
+
+  /** Remembers how much the song an element holds is lowered by leveling (1 when it is off or the server measured nothing). */
+  private setLevel(el: HTMLAudioElement, track: Track | undefined): void {
+    this.levels.set(el, levelingFactor(track?.normalizationGain, this.leveling))
+    if (!this.fade) el.volume = this.volumeOf(el)
+  }
+
   /** Every element follows the choice; one that is part-way through a fade is moved by the fade itself. */
   private syncElements(): void {
     for (const el of [this.audio, this.spare, this.fade?.outgoing.audio]) {
       if (!el) continue
       el.muted = this.muted
-      if (!this.fade) el.volume = this.volume
+      if (!this.fade) el.volume = this.volumeOf(el)
     }
   }
 
@@ -352,10 +392,35 @@ export class MusicPlayer {
    * is loaded again at the same place when the visualizer is switched on (the next songs are loaded that way anyway).
    */
   async setVisualizer(on: boolean): Promise<void> {
-    this.analysis = on
+    this.visualizerOn = on
     writePlayerPrefs({ visualizer: on })
-    if (!on) return
+    await this.updateAnalysis()
+  }
+
+  /**
+   * Takes the sound settings (equalizer and volume leveling) from storage and puts them to work, for the song that is playing and
+   * the next ones. Called after the viewer changes them in Settings. A song that was loaded in a way that keeps its sound out of the
+   * audio graph is loaded again at the same place when the equalizer starts to need it.
+   */
+  async applySoundSettings(): Promise<void> {
+    const prefs = readPlayerPrefs()
+    this.prefsRead = null
+    this.eqGains = eqGainsFor(prefs.eqPreset, prefs.eqCustom)
+    this.eqActive = !isFlatEq(this.eqGains)
+    this.leveling = prefs.volumeLeveling
+    const queue = this.state.queue
+    this.setLevel(this.audio, queue ? queue.items[queue.index]?.track : undefined)
+    if (this.pre) this.setLevel(this.spare, this.followingSong()?.track)
+    await this.updateAnalysis()
+  }
+
+  /** The audio graph is needed when the visualizer is on or the equalizer moves a band. */
+  private async updateAnalysis(): Promise<void> {
+    this.analysis = this.visualizerOn || this.eqActive
+    this.applyEq()
+    if (!this.analysis) return
     await this.ensureGraph()
+    this.applyEq()
     if (this.state.status === 'playing' && !this.corsLoaded.has(this.audio)) {
       this.startAt = this.audio.currentTime
       void this.load()
@@ -386,10 +451,41 @@ export class MusicPlayer {
       analyser.fftSize = this.spectrumSize * 4
       analyser.smoothingTimeConstant = 0.78
       analyser.connect(ctx.destination)
-      this.graph = { ctx, analyser, connected: new WeakSet() }
+      // The equalizer: a preamp (which keeps a boost from clipping), then one peaking filter per band, then the analyser.
+      const input = ctx.createGain()
+      const filters = EQ_BANDS.map((frequency) => {
+        const filter = ctx.createBiquadFilter()
+        filter.type = 'peaking'
+        filter.frequency.value = frequency
+        filter.Q.value = 1.4
+        return filter
+      })
+      // The filters are chained to each other and end in the analyser; the sound only enters them while the equalizer moves a band.
+      for (let i = 0; i < filters.length - 1; i += 1) (filters[i] as BiquadFilterNode).connect(filters[i + 1] as BiquadFilterNode)
+      ;(filters[filters.length - 1] as BiquadFilterNode).connect(analyser)
+      input.connect(analyser)
+      this.graph = { ctx, analyser, input, filters, routed: false, connected: new WeakSet() }
+      this.applyEq()
     }
     // A browser lets sound start only after the person has done something on the page: this runs from a click.
     if (this.graph.ctx.state === 'suspended') await this.graph.ctx.resume().catch(() => undefined)
+  }
+
+  /** Puts the equalizer's gains (and the preamp that keeps a boost from clipping) on the audio graph, if there is one. */
+  private applyEq(): void {
+    const graph = this.graph
+    if (!graph) return
+    graph.input.gain.value = dbToFactor(eqPreampDb(this.eqGains))
+    graph.filters.forEach((filter, i) => {
+      filter.gain.value = this.eqGains[i] ?? 0
+    })
+    // A flat equalizer costs nothing: ten filters that change nothing are not run.
+    const wanted = !isFlatEq(this.eqGains)
+    if (graph.routed !== wanted) {
+      graph.input.disconnect()
+      graph.input.connect(wanted ? (graph.filters[0] as BiquadFilterNode) : graph.analyser)
+      graph.routed = wanted
+    }
   }
 
   /** The way an element loads its next song: with CORS when the sound is to be read (and from then on). */
@@ -408,7 +504,7 @@ export class MusicPlayer {
     const graph = this.graph
     if (!graph || graph.ctx.state !== 'running' || !this.corsLoaded.has(el) || graph.connected.has(el)) return
     try {
-      graph.ctx.createMediaElementSource(el).connect(graph.analyser)
+      graph.ctx.createMediaElementSource(el).connect(graph.input)
       graph.connected.add(el)
       this.corsSticky = true
     } catch {
@@ -495,6 +591,7 @@ export class MusicPlayer {
       if (id !== this.loadId) return
       this.plan = plan
       this.playback = new PlaybackSession(this.session, plan, startSeconds)
+      this.setLevel(this.audio, track)
       this.useCors(this.audio)
       this.attached = attachMedia({
         video: this.audio,
@@ -665,6 +762,7 @@ export class MusicPlayer {
             if (this.pre?.audio === el) this.dropPreload()
           },
         })
+        this.setLevel(el, track)
         this.pre = { trackId: track.id, audio: el, plan, attached }
         this.connectToGraph(el)
       })
@@ -715,7 +813,7 @@ export class MusicPlayer {
       this.audio.volume = 0
       this.startFade(outgoing, opts.fadeMs)
     } else {
-      this.audio.volume = this.volume
+      this.audio.volume = this.volumeOf(this.audio)
       outgoing.attached?.destroy()
     }
     void this.audio.play().catch(() => undefined)
@@ -728,8 +826,8 @@ export class MusicPlayer {
     const started = Date.now()
     const timer = setInterval(() => {
       const t = Math.min(1, (Date.now() - started) / ms)
-      this.audio.volume = this.volume * Math.sin((t * Math.PI) / 2)
-      outgoing.audio.volume = this.volume * Math.cos((t * Math.PI) / 2)
+      this.audio.volume = this.volumeOf(this.audio, Math.sin((t * Math.PI) / 2))
+      outgoing.audio.volume = this.volumeOf(outgoing.audio, Math.cos((t * Math.PI) / 2))
       if (t >= 1) this.endFade()
     }, FADE_STEP_MS)
     this.fade = { outgoing, timer }

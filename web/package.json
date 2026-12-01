@@ -1,6 +1,6 @@
 {
   "name": "jellyflix-web",
-  "version": "1.8.1",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "Jellyflix Web: an independent web client for your own Jellyfin server",
@@ -32,6 +32,7 @@
     "axios": "^1.20.0",
     "fflate": "0.8.3",
     "hls.js": "^1.7.3",
+    "jassub": "2.5.38",
     "pdfjs-dist": "5.4.149",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.1",

@@ -3,7 +3,7 @@ import { EditButton } from './admin/EditButton'
 import { useReloadOnEdit } from './admin/editorEvents'
 import { PlayOnButton } from './remote/PlayOnButton'
 import { useCallback, useEffect, useState } from 'react'
-import { backdropImageUrl, episodeCode, formatRuntime, formatTime, getEpisodes, getSeasons, getSeriesPlayTarget, getShowDetails, getSimilarShows, posterUrl, setWatched, ticksToSeconds, wideImageUrl, type Episode, type Movie, type MovieDetails, type Person, type Season, type Session } from '../core'
+import { backdropImageUrl, episodeCode, formatRuntime, formatTime, getEpisodes, getSeasons, getSeriesPlayTarget, getShowDetails, getSimilarShows, posterUrl, seasonProgress, setWatched, ticksToSeconds, wideImageUrl, type Episode, type Movie, type MovieDetails, type Person, type Season, type Session } from '../core'
 import { getScanStatus, scanSeason } from '../core/extra'
 import { CheckIcon, HeartIcon, PlayIcon, StarIcon } from './icons'
 import { Img } from './Img'
@@ -315,6 +315,7 @@ function Episodes({
                 }`}
               >
                 {s.name}
+                {seasonProgress(s)?.complete && <span aria-hidden="true" className="ml-1.5 text-[var(--color-accent)]">✓</span>}
               </button>
             ))}
           </div>
@@ -325,6 +326,18 @@ function Episodes({
           <SeasonWatchedButton session={session} season={season} onChanged={onChanged} />
         </div>
       </div>
+      {(() => {
+        const progress = seasonProgress(season)
+        if (!progress) return null
+        return (
+          <div className="mb-4 flex items-center gap-3" data-testid="season-progress">
+            <span className="text-sm text-neutral-300">{t('{watched} of {total} watched', { watched: progress.watched, total: progress.total })}</span>
+            <span aria-hidden="true" className="h-1.5 w-40 overflow-hidden rounded-full bg-white/10">
+              <span className="block h-full rounded-full bg-[var(--color-accent)]" style={{ width: `${(progress.watched / progress.total) * 100}%` }} />
+            </span>
+          </div>
+        )
+      })()}
       <EpisodeList key={`${season.id}-${version}`} session={session} seriesId={seriesId} season={season} onPlay={onPlay} />
     </section>
   )

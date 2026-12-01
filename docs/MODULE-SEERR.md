@@ -12,7 +12,7 @@ Dentro de la pestaña **Módulos** de Jellyflix Web:
 - **Ver mis solicitudes** y en qué punto están, y cuánta cuota me queda.
 - Si el título ya está en la biblioteca, **"Abrir en Jellyflix"**, usando el id de Jellyfin que Seerr ya conoce (`mediaInfo.jellyfinMediaId`): nunca por nombre.
 
-No hace: administrar Seerr (aprobar, rechazar, ajustes), 4K, ni nada en la app de TV (se evaluará después).
+No hace: administrar Seerr (aprobar, rechazar, ajustes) ni 4K. **La app de TV lo tiene desde la 2.2** (buscar, ver el estado, pedir todas las temporadas y ver las propias solicitudes; elegir temporadas sueltas es solo de la web).
 
 ## 2. Cómo se identifica a cada persona (la decisión que lo condiciona)
 

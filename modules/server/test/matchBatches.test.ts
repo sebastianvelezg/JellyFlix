@@ -14,6 +14,7 @@ function library(hasServiceKey: boolean) {
   const asked: number[] = []
   const jellyfin: JellyfinClient = {
     hasServiceKey,
+    post: () => Promise.reject(new Error('not used')),
     async get<T>(): Promise<T> {
       return { Items: films } as T
     },

@@ -15,6 +15,12 @@
         android:name="android.software.leanback"
         android:required="true" />
 
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".JellyflixApp"
         android:allowBackup="false"

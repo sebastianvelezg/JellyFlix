@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -9,9 +10,9 @@ import { CSP } from './scripts/csp.mjs'
  * Writes `sw.js` next to the built app: the service worker (scripts/sw.template.js) with the list of files to keep for opening the
  * app without a network, and a version made from their content so a new build is noticed by the browser.
  */
-/** Built files the service worker does not download up front (see serviceWorker): hls.js, pdf.js and the texts of each language. */
+/** Built files the service worker does not download up front (see serviceWorker): hls.js, pdf.js, the styled-subtitle renderer and the texts of each language. */
 function isFetchedWhenUsed(file: string): boolean {
-  return /(^|\/)(hls|pdf|es|pt|fr|de)-[^/]*\.js$/.test(file)
+  return /(^|\/)(hls|pdf|es|pt|fr|de|jassub|worker)-[^/]*\.js$/.test(file)
 }
 
 function serviceWorker(): Plugin {
@@ -67,6 +68,15 @@ export default defineConfig({
   // Relative file addresses, so the app works from any folder or sub-path it is put in (its routes live after the #).
   base: './',
   plugins: [react(), tailwindcss(), serviceWorker(), pdfjsFiles()],
+  // Two packages that the styled-subtitle renderer (JASSUB) imports are replaced by small local stand-ins (web/vendor): `rvfc-polyfill` is GPL-3.0,
+  // which this MIT project must not ship, and `lfa-ponyfill` downloads a font list from fonts.google.com when it is installed and can look fonts up
+  // on the internet. Neither is needed here (see the notes in web/vendor and in THIRD_PARTY_NOTICES.md).
+  resolve: {
+    alias: {
+      'rvfc-polyfill': fileURLToPath(new URL('./vendor/rvfc-polyfill.js', import.meta.url)),
+      'lfa-ponyfill': fileURLToPath(new URL('./vendor/lfa-ponyfill.js', import.meta.url)),
+    },
+  },
   server: { host: 'localhost', port: 5173 },
   // The production build is previewed (and tested) with the same policy it is served with; the dev server needs inline code for hot reload.
   preview: { headers: { 'Content-Security-Policy': CSP } },

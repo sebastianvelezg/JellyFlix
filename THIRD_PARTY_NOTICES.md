@@ -14,6 +14,7 @@ This list names the main direct dependencies. It is a courtesy summary, not a le
 | [axios](https://github.com/axios/axios) | MIT |
 | [fflate](https://github.com/101arrowz/fflate) (opens EPUB and comic archives) | MIT |
 | [hls.js](https://github.com/video-dev/hls.js) | Apache-2.0 |
+| [JASSUB](https://github.com/ThaUnknown/jassub) (draws styled `.ass` subtitles; it bundles [libass](https://github.com/libass/libass), compiled to WebAssembly) | LGPL-2.1-or-later with permissive parts (MIT, ISC, FTL, Zlib); see its `LICENSE` |
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`, draws PDF books; it carries the OpenJPEG and qcms decoders, BSD-2-Clause and MIT) | Apache-2.0 |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (draws the QR code of a Match invitation in the browser; it contacts no one) | MIT |
 | [ZXing core](https://github.com/zxing/zxing) (draws the QR code of a Match invitation in the Android TV app; it contacts no one) | Apache-2.0 |
@@ -21,6 +22,13 @@ This list names the main direct dependencies. It is a courtesy summary, not a le
 | [Tailwind CSS](https://tailwindcss.com) (build time) | MIT |
 | [Vite](https://vite.dev), [Vitest](https://vitest.dev), [Testing Library](https://testing-library.com), ESLint, TypeScript (development only) | MIT / Apache-2.0 |
 | [Playwright](https://playwright.dev) and [axe-core](https://github.com/dequelabs/axe-core) (development only) | Apache-2.0 / MPL-2.0 |
+
+JASSUB brings two small packages that Jellyflix does not use: `rvfc-polyfill` (GPL-3.0, which this MIT project must not ship) and `lfa-ponyfill` (whose install
+script downloads a font list from the internet). Both are replaced at build time by tiny stand-ins in `web/vendor/` (see `vite.config.ts`), and `web/.npmrc` stops
+any dependency from running scripts when it is installed, so neither ends up in the build.
+
+JASSUB and libass are LGPL: they are shipped as their own files (a worker and a WebAssembly module under `assets/`), not mixed into the app's code, and
+you can replace them by building the web app with another build of the library. They are only downloaded when a styled subtitle is shown.
 
 The Docker image serves the build with [nginx](https://nginx.org) (BSD-2-Clause).
 

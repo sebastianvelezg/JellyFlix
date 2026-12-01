@@ -1,3 +1,4 @@
+import { recordError } from '../platform/web/diagnostics'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { t } from '../i18n'
 
@@ -20,6 +21,7 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     // Local console only: nothing is sent anywhere.
     console.error('Unexpected error', error, info.componentStack)
+    recordError('render', error)
   }
 
   componentDidUpdate(before: Props) {

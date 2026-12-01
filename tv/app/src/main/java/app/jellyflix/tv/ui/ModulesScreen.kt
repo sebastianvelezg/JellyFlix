@@ -75,7 +75,7 @@ fun ModulesScreen(vm: AppViewModel) {
     // Going from one page of the section to the next replaces what was focused: the focus goes back to the page's first control
     // (not to the top bar). The first time, the focus is the top bar's: the person is still choosing the section.
     val match = vm.modules.match
-    val where = listOf(vm.modules.page, match.setup, match.room?.phase, match.room?.round)
+    val where = listOf(vm.modules.page, match.setup, match.room?.phase, match.room?.round, vm.modules.seerr.view)
     var opened by remember { mutableStateOf(false) }
     LaunchedEffect(where) {
         if (!opened) {
@@ -89,6 +89,7 @@ fun ModulesScreen(vm: AppViewModel) {
         ModulesPage.Home -> ModulesHome(vm)
         ModulesPage.Channels -> ChannelsPage(vm)
         ModulesPage.Match -> MatchPage(vm)
+        ModulesPage.Seerr -> SeerrPage(vm)
     }
 }
 
@@ -112,6 +113,14 @@ private fun ModulesHome(vm: AppViewModel) {
                 action = stringResource(R.string.modules_match_action),
                 onClick = { vm.modules.openMatch() },
             )
+            if (vm.modules.seerrReady) {
+                ModuleCard(
+                    title = stringResource(R.string.modules_seerr_title),
+                    text = stringResource(R.string.modules_seerr_text),
+                    action = stringResource(R.string.modules_seerr_action),
+                    onClick = { vm.modules.openSeerr() },
+                )
+            }
         }
     }
 }
@@ -575,6 +584,10 @@ private fun MatchNoAgreement(vm: AppViewModel, room: MatchRoom) {
                 modifier = if (room.finalists.isEmpty()) Modifier.focusRequester(vm.contentEntry) else Modifier,
             )
             Pill(stringResource(R.string.match_close), onClick = modules::closeMatch)
+        }
+        if (room.finalists.isNotEmpty()) {
+            if (room.savedAs == null) Pill(stringResource(R.string.match_save_finalists), onClick = modules::saveFinalists)
+            else Text(stringResource(R.string.match_saved, room.savedAs), fontSize = 15.sp, color = Palette.TextDim)
         }
         modules.match.error?.let { Text(it, fontSize = 15.sp, color = Color(0xFFFFB4B4)) }
     }

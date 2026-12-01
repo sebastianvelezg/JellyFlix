@@ -4,6 +4,8 @@ import {
   getRecommendations,
   filterNextUp,
   filterResume,
+  getCollection,
+  getCollectionItems,
   getContinueAll,
   hiddenMargin,
   getHomePool,
@@ -14,6 +16,7 @@ import {
   albumsOfTracks,
   interleave,
   isEpisode,
+  isRowVisible,
   visibleRows,
   type Collection,
   type Episode,
@@ -32,6 +35,7 @@ import { HeroCarousel, HeroSkeleton } from './Hero'
 import { usePlayVideo } from './cardActions'
 import { ContinueCard, RowCard } from './MovieCard'
 import { AlbumCard, RowItem } from './music/parts'
+import { NowOnTvRow } from './modules/channels/NowOnTvRow'
 import { Row } from './Row'
 import { LazyMount } from './LazyMount'
 import { NewSinceVisitRow, UpcomingRow } from './NewRows'
@@ -63,6 +67,8 @@ export interface HomeActions {
   onOpenCollection: (collection: Collection) => void
   onSeeCollections: () => void
   onOpenList: (id: string) => void
+  /** Tune in to a retro TV channel (from the row "Now on Retro TV"). */
+  onWatchChannel: (id: string) => void
   onSeeLists: () => void
   onSection: (section: Section) => void
 }
@@ -160,6 +166,8 @@ export function HomePage({
   }
 
   const showBanner = layout.banner
+  // "Next up" shares the "Continue watching" row when the layout says so (and that row is on, and the account has series).
+  const mergeNext = layout.mergeContinue && isRowVisible(layout, 'continue') && showLibraries.length > 0
   const bannerFeatured = showBanner && featured.length > 0
   const bannerShown = bannerFeatured || (showBanner && bannerPending && hasVideo)
   // Row by row, as they are drawn: the order and what is turned off come from Settings → Appearance.
@@ -181,6 +189,8 @@ export function HomePage({
     continue: (hasVideo || musicVideoLibraries.length > 0) && (
       <ContinueAll
         session={session}
+        withNextUp={mergeNext}
+        onOpenSeries={onOpenSeries}
         playbackVersion={playbackVersion}
         withMusicVideos={musicVideoLibraries.length > 0}
         overrides={overrides}
@@ -189,7 +199,8 @@ export function HomePage({
       />
     ),
     nextUp:
-      showLibraries.length > 0 && (
+      showLibraries.length > 0 &&
+      !mergeNext && (
         <NextUpRow session={session} playbackVersion={playbackVersion} overrides={overrides} onPlay={onPlay} onOpenSeries={onOpenSeries} />
       ),
     upcoming: showLibraries.length > 0 && (
@@ -197,6 +208,7 @@ export function HomePage({
         <UpcomingRow session={session} onOpenSeries={onOpenSeries} />
       </LazyMount>
     ),
+    nowOnTv: <NowOnTvRow onWatch={actions.onWatchChannel} />,
     newSinceVisit: hasVideo && (
       <LazyMount height={200}>
         <NewSinceVisitRow
@@ -229,6 +241,15 @@ export function HomePage({
       <LazyMount height={300}>
         <CollectionsRow session={session} onOpen={actions.onOpenCollection} onSeeAll={actions.onSeeCollections} />
       </LazyMount>
+    ),
+    pinned: layout.pinned.length > 0 && hasVideo && (
+      <>
+        {layout.pinned.map((id) => (
+          <LazyMount key={id} height={300}>
+            <PinnedRow session={session} id={id} overrides={overrides} onOpenMovie={onOpenMovie} onOpenShow={onOpenShow} onOpenCollection={actions.onOpenCollection} />
+          </LazyMount>
+        ))}
+      </>
     ),
     playlists: hasVideo && (
       <LazyMount height={200}>
@@ -307,10 +328,51 @@ function SeeAll({ onClick, label }: { onClick: () => void; label: string }) {
   )
 }
 
-/** Movies and episodes you stopped half-way, in one row. */
+/** One pinned collection (see Settings > Appearance, and the Pin button of a collection): its titles as a row. A collection that is gone leaves no row. */
+function PinnedRow({
+  session,
+  id,
+  overrides,
+  onOpenMovie,
+  onOpenShow,
+  onOpenCollection,
+}: {
+  session: Session
+  id: string
+  overrides: Record<string, Movie>
+  onOpenMovie: (movie: Movie) => void
+  onOpenShow: (show: Movie) => void
+  onOpenCollection: (collection: Collection) => void
+}) {
+  const load = useCallback(async () => {
+    const [collection, items] = await Promise.all([getCollection(session, id), getCollectionItems(session, id)])
+    return { collection, items }
+  }, [session, id])
+  const { state } = useSwr(swrKey(swrScope(session), 'home', 'pinned', id), load, { fresh: 60_000 })
+  if (state.status !== 'ready' || state.data.items.length === 0) return null
+  const { collection, items } = state.data
+  return (
+    <Row
+      title={collection.name}
+      action={
+        <button type="button" className="text-[var(--color-accent)] hover:underline" onClick={() => onOpenCollection(collection)} aria-label={t('See all in {label}', { label: collection.name })}>
+          {t('See all')}
+        </button>
+      }
+    >
+      {items.map((m) => (
+        <RowCard key={m.id} session={session} movie={overrides[m.id] ?? m} onOpen={m.isSeries ? onOpenShow : onOpenMovie} />
+      ))}
+    </Row>
+  )
+}
+
+/** Movies and episodes you stopped half-way, in one row (with the next episodes after them when the layout merges "Next up" in). */
 function ContinueAll({
   session,
   playbackVersion,
+  withNextUp,
+  onOpenSeries,
   withMusicVideos,
   overrides,
   onPlay,
@@ -318,6 +380,8 @@ function ContinueAll({
 }: {
   session: Session
   playbackVersion: number
+  withNextUp: boolean
+  onOpenSeries: (seriesId: string) => void
   withMusicVideos: boolean
   overrides: Record<string, Movie>
   onPlay: (item: Movie) => void
@@ -331,15 +395,30 @@ function ContinueAll({
   const load = useCallback(() => getContinueAll(session, 16 + margin, withMusicVideos).then((rows) => ({ rows, playbackVersion })), [session, withMusicVideos, playbackVersion, margin])
   const { state } = useSwr(swrKey(swrScope(session), 'home', 'continue', withMusicVideos ? 'mv' : ''), load, { fresh: 0 })
   const playVideo = usePlayVideo()
+  // The next episodes, only asked for when they share this row. Same key as the "Next up" row, so what it holds is shared.
+  const { nextUpDays } = useAppearance()
+  const [nextMargin] = useState(() => hiddenMargin(readHidden(), 'nextUp'))
+  const loadNext = useCallback(
+    () => (withNextUp ? getNextUp(session, { days: nextUpDays, limit: 16 + nextMargin }) : Promise.resolve([] as Episode[])).then((rows) => ({ rows, playbackVersion })),
+    [session, withNextUp, nextUpDays, nextMargin, playbackVersion],
+  )
+  const next = useSwr(swrKey(swrScope(session), 'home', withNextUp ? 'next-up' : 'next-up-off', String(nextUpDays)), loadNext, { fresh: 0 }).state
   if (state.status !== 'ready') return null
   const items = filterResume(hidden, state.data.rows.map((m) => overrides[m.id] ?? m).filter((m) => m.resumeTicks > 0))
-  if (items.length === 0) return null
+  const nextItems =
+    withNextUp && next.status === 'ready'
+      ? filterNextUp(hidden, next.data.rows).map((e) => overrides[e.id] ?? e).filter((e) => !e.played && e.resumeTicks === 0 && !items.some((m) => m.id === e.id))
+      : []
+  if (items.length === 0 && nextItems.length === 0) return null
   const videos = items.filter((m) => m.musicVideo)
   return (
-    <Row title={t('Continue watching')}>
+    <Row title={items.length === 0 ? t('Next up') : t('Continue watching')}>
       {items.map((m) => (
         // A music video goes on with the other music videos of the row.
         <ContinueCard key={m.id} session={session} movie={m} rowKind="continue" onPlay={(v) => (v.musicVideo && playVideo ? playVideo(v, { list: videos }) : onPlay(v))} onOpen={onOpen} />
+      ))}
+      {nextItems.map((e) => (
+        <ContinueCard key={e.id} session={session} movie={e} rowKind="nextUp" onPlay={onPlay} onOpen={(m) => isEpisode(m) && onOpenSeries(m.seriesId)} />
       ))}
     </Row>
   )

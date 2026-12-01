@@ -8,6 +8,8 @@ export interface JellyfinClient {
   get<T = unknown>(path: string, token: string, query?: Record<string, string | number | boolean | string[] | undefined>): Promise<T>
   /** The same with the container's own API key; undefined when there is none. */
   getAsService<T = unknown>(path: string, query?: Record<string, string | number | boolean | string[] | undefined>): Promise<T>
+  /** A POST with a JSON body, signed as whoever owns `token`. Answers what Jellyfin sends back (nothing for an empty answer). */
+  post<T = unknown>(path: string, token: string, body: unknown): Promise<T | undefined>
   hasServiceKey: boolean
 }
 
@@ -41,8 +43,26 @@ export function createJellyfinClient(baseUrl: string, apiKey: string | undefined
     if (!res.ok) throw new HttpError(502, `Jellyfin answered with an error (HTTP ${res.status}).`)
     return (await res.json()) as T
   }
+  async function post<T>(path: string, token: string, body: unknown): Promise<T | undefined> {
+    let res: Response
+    try {
+      res = await fetchImpl(baseUrl + path, {
+        method: 'POST',
+        headers: { authorization: authorization(token), accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      })
+    } catch {
+      throw new HttpError(502, 'Jellyfin did not answer.')
+    }
+    if (res.status === 401 || res.status === 403) throw new HttpError(res.status, 'Jellyfin refused the request.')
+    if (!res.ok) throw new HttpError(502, `Jellyfin answered with an error (HTTP ${res.status}).`)
+    const text = await res.text()
+    return text ? (JSON.parse(text) as T) : undefined
+  }
   return {
     get: call,
+    post,
     getAsService: <T>(path: string, query?: Record<string, string | number | boolean | string[] | undefined>) => {
       if (!apiKey) throw new HttpError(409, 'This needs a Jellyfin API key (JELLYFIN_API_KEY) in the modules container.')
       return call<T>(path, apiKey, query)

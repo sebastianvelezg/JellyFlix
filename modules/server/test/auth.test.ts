@@ -10,6 +10,7 @@ function jellyfin() {
   const client: JellyfinClient = {
     hasServiceKey: false,
     getAsService: () => Promise.reject(new Error('not used')),
+    post: () => Promise.reject(new Error('not used')),
     get: <T>(_path: string, token: string) => {
       asked.push(token)
       if (token === 'good-token') return Promise.resolve({ Id: 'u1', Name: 'Ana', Policy: { IsAdministrator: false } } as T)

@@ -225,9 +225,21 @@ export function ChannelPlayer({
       const at = placeRef.current ? list.findIndex((p) => p.start === placeRef.current?.start) : -1
       void advance(at)
     }
+    // The page is going away (a closed tab, a phone that swaps the browser out): the exact place is written down now, not up to ten seconds
+    // ago, so that the next visit puts the title back with the right figures.
+    const onHide = () => {
+      if (resume.current) noteWatched(session.userId, resume.current.itemId, played.current)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') onHide()
+    }
+    window.addEventListener('pagehide', onHide)
+    document.addEventListener('visibilitychange', onVisibility)
     document.addEventListener('timeupdate', onTime, true)
     document.addEventListener('ended', onEnded, true)
     return () => {
+      window.removeEventListener('pagehide', onHide)
+      document.removeEventListener('visibilitychange', onVisibility)
       document.removeEventListener('timeupdate', onTime, true)
       document.removeEventListener('ended', onEnded, true)
     }

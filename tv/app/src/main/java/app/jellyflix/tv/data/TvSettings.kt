@@ -118,6 +118,8 @@ data class PlayLimits(
     val transcodeAllowed: Boolean = true,
     /** Audio codecs (Jellyfin's names) to leave out of what the TV says it plays, so the server converts them. */
     val avoidAudio: Set<String> = emptySet(),
+    /** Ask for `.ass` subtitles as they are (with their own style) instead of converted to WebVTT. */
+    val styledSubtitles: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_MAX_BITRATE = 120_000_000
@@ -130,6 +132,11 @@ data class TvSettings(
     val subtitleColor: SubtitleColor = SubtitleColor.White,
     val subtitleBackground: SubtitleBackground = SubtitleBackground.Shadow,
     val subtitlePosition: SubtitlePosition = SubtitlePosition.Low,
+    /** Show `.ass` subtitles with the colours and places they were made with, not in the style chosen above. */
+    val styledSubtitles: Boolean = true,
+    /** The music equalizer (a preset) and whether songs are brought to about the same loudness. */
+    val eq: EqPreset = EqPreset.Flat,
+    val volumeLeveling: Boolean = false,
     val quality: QualityLimit = QualityLimit.Auto,
     val directOnly: Boolean = false,
     val textSize: TextSize = TextSize.Normal,
@@ -151,6 +158,7 @@ data class TvSettings(
             maxBitrate = quality.mbps?.let { it * 1_000_000 } ?: PlayLimits.DEFAULT_MAX_BITRATE,
             transcodeAllowed = !directOnly,
             avoidAudio = convertAudio.map { it.codec }.toSet(),
+            styledSubtitles = styledSubtitles,
         )
 
     /** What to do in a stretch of this kind. */
@@ -167,6 +175,9 @@ data class TvSettings(
         "subColor" to subtitleColor.name,
         "subBackground" to subtitleBackground.name,
         "subPosition" to subtitlePosition.name,
+        "styledSubtitles" to styledSubtitles.toString(),
+        "eq" to eq.name,
+        "volumeLeveling" to volumeLeveling.toString(),
         "quality" to quality.name,
         "directOnly" to directOnly.toString(),
         "textSize" to textSize.name,
@@ -197,6 +208,9 @@ data class TvSettings(
                 subtitleColor = pick(read("subColor"), d.subtitleColor),
                 subtitleBackground = pick(read("subBackground"), d.subtitleBackground),
                 subtitlePosition = pick(read("subPosition"), d.subtitlePosition),
+                styledSubtitles = read("styledSubtitles") != "false",
+                eq = pick(read("eq"), d.eq),
+                volumeLeveling = read("volumeLeveling") == "true",
                 quality = pick(read("quality"), d.quality),
                 directOnly = read("directOnly") == "true",
                 textSize = pick(read("textSize"), d.textSize),

@@ -15,7 +15,7 @@ export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>
 
 export interface ModulesClient {
   baseUrl: string
-  get<T>(path: string): Promise<T>
+  get<T>(path: string, timeoutMs?: number): Promise<T>
   /** `timeoutMs` is for the few operations that are slow by nature (reading a whole library to make a channel). */
   post<T>(path: string, body?: unknown, timeoutMs?: number): Promise<T>
   put<T>(path: string, body?: unknown, timeoutMs?: number): Promise<T>
@@ -56,7 +56,7 @@ export function createModulesClient(baseUrl: string, token: string, fetchImpl: F
   }
   return {
     baseUrl,
-    get: (path) => request('GET', path),
+    get: (path, waitMs) => request('GET', path, undefined, waitMs),
     post: (path, body, waitMs) => request('POST', path, body ?? {}, waitMs),
     put: (path, body, waitMs) => request('PUT', path, body ?? {}, waitMs),
     del: (path) => request('DELETE', path),

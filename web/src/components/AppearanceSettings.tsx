@@ -354,6 +354,12 @@ export function AppearanceSettings() {
           checked={home.banner}
           onChange={(banner) => save({ home: { ...home, banner } })}
         />
+        <Toggle
+          label={t('Continue watching and Next up in one row')}
+          hint={t('What you stopped half-way, then the next episodes of your series.')}
+          checked={home.mergeContinue}
+          onChange={(mergeContinue) => save({ home: { ...home, mergeContinue } })}
+        />
         <ul className="divide-y divide-white/10 rounded-2xl border border-white/10">
           {home.order.map((id, index) => {
             const visible = isRowVisible(home, id)
@@ -395,6 +401,11 @@ export function AppearanceSettings() {
           {announcement}
         </p>
         <div className="flex flex-wrap gap-2">
+          {home.pinned.length > 0 && (
+            <button type="button" className="btn" onClick={() => save({ home: { ...home, pinned: [] } })}>
+              {t('Unpin all {count} collections', { count: home.pinned.length })}
+            </button>
+          )}
           <button type="button" className="btn" disabled={isDefaultHomeLayout(home)} onClick={() => save({ home: DEFAULT_HOME_LAYOUT })}>
             {t('Restore the home page')}
           </button>

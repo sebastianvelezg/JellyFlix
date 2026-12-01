@@ -33,6 +33,7 @@ const GROUPS: Array<{ title: string; items: Array<[string[], string]> }> = [
       [['N'], 'Next episode'],
       [['S'], 'Skip intro, recap or credits'],
       [['P'], 'Picture in picture'],
+      [['I'], 'Show or hide the playback info'],
       [['Esc'], 'Leave the player'],
     ],
   },

@@ -154,6 +154,14 @@ class ModulesTest {
         assertEquals("none", room.winnerBy)
         assertEquals(listOf("Close one", "Close two"), room.finalists.map { it.name })
         assertTrue(room.finalists[1].isSeries)
+        assertEquals(null, room.savedAs)
+        val kept = parseMatchRoom(
+            JSONObject(
+                """{"id":"r","code":"ABCDE","mode":"phones","hostId":"h","hostName":"Ana","version":10,"phase":"done","round":3,"me":"h",
+                    "members":[],"filters":{},"deck":[],"winnerBy":"none","finalists":[],"saved":{"playlistId":"pl01","name":"Match 2026-11-26"}}""",
+            ),
+        )
+        assertEquals("Match 2026-11-26", kept.savedAs)
     }
 
     @Test

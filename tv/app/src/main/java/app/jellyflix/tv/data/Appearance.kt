@@ -218,12 +218,14 @@ enum class HomeRow(val id: String, @StringRes val label: Int) {
     NextUp("nextUp", R.string.row_next_up),
     NewSinceVisit("newSinceVisit", R.string.row_since_visit),
     Upcoming("upcoming", R.string.row_coming_up),
+    NowOnTv("nowOnTv", R.string.row_now_on_tv),
     WatchLater("watchLater", R.string.row_watch_later),
     Playlists("playlists", R.string.row_playlists),
     Because("because", R.string.row_because_short),
     LatestMovies("latestMovies", R.string.row_new_movies),
     Favorites("favorites", R.string.row_favorites),
     Collections("collections", R.string.row_collections),
+    Pinned("pinned", R.string.row_pinned),
     NewSeries("newSeries", R.string.row_new_series),
     NewAnime("newAnime", R.string.row_new_anime),
     NewMusicVideos("newMusicVideos", R.string.row_new_music_videos),
@@ -239,11 +241,24 @@ data class HomeLayout(
     val banner: Boolean = true,
     val order: List<HomeRow> = HomeRow.entries,
     val hidden: Set<HomeRow> = emptySet(),
+    /** "Continue watching" and "Next up" as one row (the next episodes after what was left half-way); "Next up" is then not drawn. */
+    val mergeContinue: Boolean = false,
+    /** The collections pinned to Home (their ids): each is a row of its own, where the "Pinned collections" row is. */
+    val pinned: List<String> = emptyList(),
 ) {
     /** The rows to draw, in order. */
     val visible: List<HomeRow> get() = order.filter { it !in hidden }
 
-    val isDefault: Boolean get() = banner && hidden.isEmpty() && order == HomeRow.entries
+    val isDefault: Boolean get() = banner && hidden.isEmpty() && order == HomeRow.entries && !mergeContinue && pinned.isEmpty()
+
+    fun isPinned(collectionId: String) = collectionId in pinned
+
+    /** Pins a collection, or takes it off. One past [MAX_PINNED] is not pinned (the screen says so). */
+    fun pinToggled(collectionId: String): HomeLayout = when {
+        isPinned(collectionId) -> copy(pinned = pinned - collectionId)
+        !isItemId(collectionId) || pinned.size >= MAX_PINNED -> this
+        else -> copy(pinned = pinned + collectionId)
+    }
 
     fun toggled(row: HomeRow): HomeLayout = copy(hidden = if (row in hidden) hidden - row else hidden + row)
 
@@ -260,11 +275,29 @@ data class HomeLayout(
     }
 
     companion object {
+        /** How many collections can be pinned: each is a row, and Home has to stay light (the web client's limit too). */
+        const val MAX_PINNED = 6
+
+        private val ITEM_ID = Regex("[A-Za-z0-9_-]{4,64}")
+
+        /** An item id as Jellyfin writes it. Anything else is not kept: it will be put in a request. */
+        fun isItemId(value: Any?): Boolean = value is String && ITEM_ID.matches(value)
+
+        /** The id a pin is kept under: the 32 digits the web client and the server's own answers use, with no dashes. */
+        fun pinKey(id: java.util.UUID): String = id.toString().replace("-", "")
+
+        /** The title an id kept by [pinKey] stands for, or null when it is not one. */
+        fun uuidOf(id: String): java.util.UUID? {
+            val plain = id.replace("-", "")
+            if (plain.length != 32 || !plain.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+            return java.util.UUID.fromString(plain.replaceFirst(Regex("(.{8})(.{4})(.{4})(.{4})(.{12})"), "$1-$2-$3-$4-$5"))
+        }
+
         /**
          * Cleans up whatever was saved: unknown and repeated rows are dropped, rows the saved copy has never heard of (added in a later
          * version) are appended after the ones it knows, and nothing else changes.
          */
-        fun sanitized(banner: Any?, order: List<Any?>?, hidden: List<Any?>?): HomeLayout {
+        fun sanitized(banner: Any?, order: List<Any?>?, hidden: List<Any?>?, mergeContinue: Boolean? = null, pinned: List<Any?>? = null): HomeLayout {
             val rows = LinkedHashSet<HomeRow>()
             order?.forEach { id -> HomeRow.of(id)?.let(rows::add) }
             rows.addAll(HomeRow.entries)
@@ -272,6 +305,8 @@ data class HomeLayout(
                 banner = banner != false,
                 order = rows.toList(),
                 hidden = hidden.orEmpty().mapNotNull { HomeRow.of(it) }.toSet(),
+                mergeContinue = mergeContinue == true,
+                pinned = pinned.orEmpty().filter { isItemId(it) }.map { it as String }.distinct().take(MAX_PINNED),
             )
         }
     }
@@ -385,6 +420,8 @@ data class Appearance(
         "banner" to home.banner.toString(),
         "rows" to home.order.joinToString(",") { it.id },
         "hidden" to home.hidden.joinToString(",") { it.id },
+        "mergeContinue" to home.mergeContinue.toString(),
+        "pinned" to home.pinned.joinToString(","),
         "nav" to nav.id,
         "menu" to menu.order.joinToString(",") { it.id },
         "menuHidden" to menu.hidden.joinToString(",") { it.id },
@@ -397,7 +434,7 @@ data class Appearance(
             return Appearance(
                 theme = sanitizeTheme(read("canvas"), read("accent")),
                 posters = PosterSize.entries.firstOrNull { it.name == read("posters") } ?: PosterSize.Comfortable,
-                home = HomeLayout.sanitized(read("banner")?.let { it == "true" }, list("rows"), list("hidden")),
+                home = HomeLayout.sanitized(read("banner")?.let { it == "true" }, list("rows"), list("hidden"), read("mergeContinue") == "true", list("pinned")),
                 nav = NavStyle.of(read("nav")),
                 menu = MenuLayout.sanitized(list("menu"), list("menuHidden")),
                 cardTitles = read("cardTitles") != "false",

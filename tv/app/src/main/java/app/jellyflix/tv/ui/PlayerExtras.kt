@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import app.jellyflix.tv.R
@@ -64,8 +65,19 @@ private fun Activity.screen(): Display? = runCatching {
 private fun Display.Mode.info() = DisplayModeInfo(modeId, physicalWidth, physicalHeight, refreshRate)
 
 /** Dresses the player's subtitles the way Settings says: size, color, background and place. */
-fun PlayerView.applySubtitleStyle(settings: TvSettings, insetX: Int, insetY: Int) {
+fun PlayerView.applySubtitleStyle(settings: TvSettings, insetX: Int, insetY: Int, styled: Boolean = false) {
     val view = subtitleView ?: return
+    if (styled) {
+        // A styled (.ass) file wins over Settings: its colours, bold and italics, sizes and places are the author's. Only an outline is
+        // added, because the player draws no border of its own and light letters over a light picture would be lost.
+        view.setApplyEmbeddedStyles(true)
+        view.setApplyEmbeddedFontSizes(true)
+        view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION)
+        view.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
+        view.setStyle(CaptionStyleCompat(AndroidColor.WHITE, AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, AndroidColor.BLACK, null))
+        view.setPadding(insetX, insetY, insetX, insetY)
+        return
+    }
     // Ours wins over whatever styling the subtitle file carries.
     view.setApplyEmbeddedStyles(false)
     view.setApplyEmbeddedFontSizes(false)

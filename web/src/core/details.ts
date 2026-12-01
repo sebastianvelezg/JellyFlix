@@ -88,6 +88,8 @@ export interface MovieDetails extends Movie {
   officialRating?: string
   communityRating?: number
   criticRating?: number
+  /** The title's id on TMDb (the ratings module asks other sites by it), when the server knows it. */
+  tmdbId?: number
   premiereDate?: string
   cast: Person[]
   directors: string[]
@@ -172,6 +174,12 @@ export function toVersions(dto: BaseItemDto): MediaVersion[] {
   })
 }
 
+/** The TMDb id from Jellyfin's provider ids; only a plain positive number is taken. */
+function tmdbIdOf(ids: Record<string, string | null> | null | undefined): { tmdbId?: number } {
+  const raw = ids?.Tmdb ?? ids?.tmdb
+  return typeof raw === 'string' && /^\d{1,9}$/.test(raw) && Number(raw) > 0 ? { tmdbId: Number(raw) } : {}
+}
+
 export function toMovieDetails(dto: BaseItemDto): MovieDetails | null {
   const base = toMovie(dto)
   if (!base) return null
@@ -184,6 +192,7 @@ export function toMovieDetails(dto: BaseItemDto): MovieDetails | null {
     officialRating: dto.OfficialRating ?? undefined,
     communityRating: dto.CommunityRating ?? undefined,
     criticRating: dto.CriticRating ?? undefined,
+    ...tmdbIdOf(dto.ProviderIds),
     premiereDate: dto.PremiereDate ?? undefined,
     cast: people
       .filter((p) => p.Id && p.Name && (p.Type === 'Actor' || p.Type === 'GuestStar'))

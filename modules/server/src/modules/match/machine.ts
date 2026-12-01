@@ -58,6 +58,8 @@ export interface RoomData {
   /** The cards that got the most likes in the rounds that ended without everybody agreeing (best first), kept for a Match that ends without a winner. */
   near?: Array<{ card: MatchCard; likes: number }>
   finalists?: MatchCard[]
+  /** person -> the playlist they saved the finalists in (so saving twice does not make two). */
+  saved?: Record<string, { playlistId: string; name: string }>
 }
 
 /** After this many rounds of swiping, the ones left go straight to choosing a favourite. */
@@ -221,7 +223,7 @@ export function startRound(room: RoomData, deck: MatchCard[]): RoomData {
 
 /** Starts again from the beginning with a fresh set (after a winner). */
 export function restart(room: RoomData, deck: MatchCard[]): RoomData {
-  const { winner: _winner, winnerBy: _by, finalists: _finalists, ...rest } = room
+  const { winner: _winner, winnerBy: _by, finalists: _finalists, saved: _saved, ...rest } = room
   return { ...rest, near: [], round: 1, phase: 'swipe', deck, votes: {}, picks: {}, lastLiked: [], history: [], seen: [...room.seen, ...deck.map((c) => c.id)] }
 }
 
@@ -272,5 +274,6 @@ export function viewFor(room: RoomData, userId: string, version: number): MatchR
     ...(room.winner ? { winner: room.winner } : {}),
     ...(room.winnerBy ? { winnerBy: room.winnerBy } : {}),
     ...(room.winnerBy === 'none' ? { finalists: room.finalists ?? [] } : {}),
+    ...(room.saved?.[userId] ? { saved: room.saved[userId] } : {}),
   }
 }

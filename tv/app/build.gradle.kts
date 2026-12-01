@@ -23,8 +23,10 @@ android {
         // Google TV on the TCL C6K runs Android 12 or newer; 28 keeps older boxes working too.
         minSdk = 28
         targetSdk = 37
-        versionCode = 31
-        versionName = "1.8.1"
+        versionCode = 33
+        versionName = "2.2.0"
+        // The tests that start the app on a device or an emulator (src/androidTest); the CI runs them on an emulator.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     androidResources {
@@ -71,6 +73,12 @@ dependencies {
     // The real org.json, because the one inside the Android jar only throws when run on a computer.
     testImplementation("org.json:json:20260814")
 
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.tvprovider) // the "Continue watching" row on the Google TV home screen
     implementation(libs.androidx.activity.compose)
@@ -88,6 +96,11 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.session)
+    // Puts the baseline profile (src/main/baseline-prof.txt) to work on a TV that got the app by sideloading, where nothing else would.
+    implementation(libs.androidx.profileinstaller)
+    // The network side of the players: OkHttp (already in the app through Coil and the Jellyfin SDK) takes the sign-in token off a request that a redirect
+    // sends to another host, which the data source that comes with Media3 does not.
+    implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.media3.ui)
 
     implementation(libs.coil.compose)

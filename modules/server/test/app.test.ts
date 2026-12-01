@@ -426,6 +426,42 @@ describe('match', () => {
     assert.equal(seen.winnerBy, "none")
   })
 
+  it('lets the people of a Match without agreement keep the finalists in a Jellyfin playlist, once each', async () => {
+    const started = await phonesRoom({ deckSize: 4 })
+    // Nothing to save before the end, and not for someone outside the room.
+    assert.equal((await call('POST', `/v1/match/rooms/${started.id}/save`, 'tok-admin')).status, 409)
+    await swipeAs('tok-admin', started.id, started.deck[0]!.id, 'like')
+    await call('POST', `/v1/match/rooms/${started.id}/end`, 'tok-admin')
+    const before = fake.playlists.length
+    const outsider = await call('POST', `/v1/match/rooms/${started.id}/save`, 'tok-nobody')
+    assert.equal(outsider.status, 401)
+    const saved = await call<{ playlistId: string; name: string }>('POST', `/v1/match/rooms/${started.id}/save`, 'tok-ben')
+    assert.equal(saved.status, 200)
+    assert.match(saved.body.name, /^Match \d{4}-\d{2}-\d{2}$/)
+    const sent = fake.playlists.at(-1)!
+    assert.equal(sent.token, 'tok-ben')
+    assert.deepEqual(sent.body.Ids, [started.deck[0]!.id])
+    assert.equal(sent.body.UserId, 'u-ben')
+    assert.equal(sent.body.IsPublic, false)
+    assert.deepEqual(sent.body.Users, [{ UserId: 'u-admin', CanEdit: false }])
+    // Saving again is the same playlist, and the room remembers it for that person only.
+    const again = await call<{ playlistId: string }>('POST', `/v1/match/rooms/${started.id}/save`, 'tok-ben')
+    assert.equal(again.body.playlistId, saved.body.playlistId)
+    assert.equal(fake.playlists.length, before + 1)
+    assert.equal((await room('tok-ben', started.id)).saved?.playlistId, saved.body.playlistId)
+    assert.equal((await room('tok-admin', started.id)).saved, undefined)
+  })
+
+  it('makes one playlist even when the button is pressed twice at once', async () => {
+    const started = await phonesRoom({ deckSize: 4 })
+    await swipeAs('tok-admin', started.id, started.deck[0]!.id, 'like')
+    await call('POST', `/v1/match/rooms/${started.id}/end`, 'tok-admin')
+    const before = fake.playlists.length
+    const both = await Promise.all([call<{ playlistId: string }>('POST', `/v1/match/rooms/${started.id}/save`, 'tok-ben'), call<{ playlistId: string }>('POST', `/v1/match/rooms/${started.id}/save`, 'tok-ben')])
+    assert.equal(both[0].body.playlistId, both[1].body.playlistId)
+    assert.equal(fake.playlists.length, before + 1)
+  })
+
   it('only deals the films that fit the filters, and says what they were', async () => {
     const options = await call<{ genres: string[] }>('GET', '/v1/match/options', 'tok-ben')
     assert.deepEqual(options.body.genres, ['Action', 'Comedy', 'Drama'])

@@ -17,6 +17,7 @@ import {
   type PlayChoice,
   type Session,
 } from '../core'
+import { ExternalRatings } from './modules/ExternalRatings'
 import { EditButton } from './admin/EditButton'
 import { useReloadOnEdit } from './admin/editorEvents'
 import { PlayOnButton } from './remote/PlayOnButton'
@@ -186,6 +187,8 @@ function DetailsContent({
             {movie.media?.resolution && <span className="chip-accent">{movie.media.resolution}</span>}
             {movie.played && <span className="chip">{t('Watched')}</span>}
           </div>
+
+          <ExternalRatings tmdbId={movie.tmdbId} isSeries={!!movie.isSeries} />
 
           {movie.genres.length > 0 && (
             <ul className="rise rise-3 mt-3 flex flex-wrap gap-1.5" aria-label={t('Genres')}>

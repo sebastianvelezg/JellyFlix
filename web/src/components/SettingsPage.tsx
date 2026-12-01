@@ -29,11 +29,13 @@ import { useInstallState } from '../platform/web/pwa'
 import { PluginsSettings } from './PluginsSettings'
 import { useIsAdmin } from './admin/editorEvents'
 import { AppearanceSettings } from './AppearanceSettings'
+import { DiagnosticsCard } from './DiagnosticsCard'
 import { SettingsBackup } from './SettingsBackup'
 import { SyncSettings } from './SyncSettings'
 import { openShortcuts } from './ShortcutsDialog'
 import { Card, Toggle } from './SettingsParts'
 import { KidsCard } from './KidsMode'
+import { EqualizerSettings } from './music/EqualizerSettings'
 import { AccountsCard } from './profiles/AccountsCard'
 import { openSetup } from './SetupWizard'
 import { SETTINGS_INDEX, searchSettings, type SettingEntry } from './settingsIndex'
@@ -468,6 +470,12 @@ export function SettingsPage({
             checked={player.cinemaMode}
             onChange={(cinemaMode) => updatePlayer({ cinemaMode })}
           />
+          <Toggle
+            label={t('Keep the style of styled subtitles')}
+            hint={t('Subtitles in the .ass format (common in anime) keep their colours, positions and fonts. Turn this off to show them with the size, colour and position chosen below.')}
+            checked={player.styledSubtitles}
+            onChange={(styledSubtitles) => updatePlayer({ styledSubtitles })}
+          />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label htmlFor="subtitle-size" className="text-sm font-medium text-neutral-100">
               {t('Subtitle size')}
@@ -545,6 +553,7 @@ export function SettingsPage({
           <p className="-mt-2 text-xs text-neutral-500">
             {t('The end of a song fades into the start of the next one. Songs shorter than twice the fade just follow each other.')}
           </p>
+          <EqualizerSettings player={player} updatePlayer={updatePlayer} />
         </Card>
 
         </>)}
@@ -604,6 +613,8 @@ export function SettingsPage({
         </Card>
 
         <SettingsBackup session={session} />
+
+        <DiagnosticsCard session={session} />
 
         <Card title={t('About')}>
           <Row label={t('Version')}>{t('Jellyflix Web')} {CLIENT_VERSION}</Row>

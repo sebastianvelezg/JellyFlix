@@ -9,8 +9,13 @@ import org.json.JSONObject
  * [subtitleLanguage] is null when nothing was chosen yet (the server's own default applies) and [SUBTITLES_OFF] when the viewer
  * turned the subtitles off.
  */
-data class SeriesTracks(val audioLanguage: String? = null, val subtitleLanguage: String? = null) {
-    val isEmpty get() = audioLanguage == null && subtitleLanguage == null
+data class SeriesTracks(
+    val audioLanguage: String? = null,
+    val subtitleLanguage: String? = null,
+    /** The language of the second line of subtitles ([SUBTITLES_OFF] when the viewer turned it off). */
+    val secondLanguage: String? = null,
+) {
+    val isEmpty get() = audioLanguage == null && subtitleLanguage == null && secondLanguage == null
 }
 
 /** The value of [SeriesTracks.subtitleLanguage] that means "no subtitles". */
@@ -74,6 +79,7 @@ fun encodeSeriesTracks(all: Map<String, SeriesTracks>): String {
         val entry = JSONObject()
         tracks.audioLanguage?.let { entry.put("a", it) }
         tracks.subtitleLanguage?.let { entry.put("s", it) }
+        tracks.secondLanguage?.let { entry.put("t", it) }
         root.put(seriesId, entry)
     }
     return root.toString()
@@ -90,6 +96,7 @@ fun decodeSeriesTracks(text: String?): LinkedHashMap<String, SeriesTracks> {
             val tracks = SeriesTracks(
                 audioLanguage = if (entry.has("a")) entry.optString("a") else null,
                 subtitleLanguage = if (entry.has("s")) entry.optString("s") else null,
+                secondLanguage = if (entry.has("t")) entry.optString("t") else null,
             )
             if (!tracks.isEmpty) out[key] = tracks
         }

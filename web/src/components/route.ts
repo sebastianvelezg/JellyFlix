@@ -17,7 +17,7 @@ import { useCallback, useEffect, useState } from 'react'
  *   #/movie/<id>        movie page
  *   #/live/<id>         a live channel being watched
  *   #/link?code=<six digits>  the page a TV's QR code opens: confirm that TV's Quick Connect code (the code is optional)
- *   #/modules[/<module>]  the extra modules (only there when a modules container is running): channels, match, seerr
+ *   #/modules[/<module>]  the extra modules (only there when a modules container is running): channels, match, seerr, health (for administrators)
  *   #/modules/match?join=<code>  the link in a Match invitation: it joins the room with that code
  *   #/modules/seerr?q=<text>  the Seerr module with that text already searched (from "Search in Seerr" in the search results)
  *   #/channel/<id>      a retro TV channel being watched (a module channel, not Live TV)
@@ -29,7 +29,7 @@ import { useCallback, useEffect, useState } from 'react'
  *                       memory, so only until a reload); &shuffle=<seed> plays that queue in a random order)
  *   #/folder/<id>       a folder of music videos
  */
-export const MODULE_KEYS = ['channels', 'match', 'seerr'] as const
+export const MODULE_KEYS = ['channels', 'match', 'seerr', 'health', 'wrapped'] as const
 export type ModuleKey = (typeof MODULE_KEYS)[number]
 export const MUSIC_TABS = ['home', 'albums', 'artists', 'songs'] as const
 export type MusicTab = (typeof MUSIC_TABS)[number]

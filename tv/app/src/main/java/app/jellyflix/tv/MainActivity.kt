@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                         ErrorBanner()
                         NoticeBanner()
                         DialogHost(vm)
-                        if (vm.screensaverShown) Screensaver(vm.screensaverPictures)
+                        if (vm.screensaver.shown) Screensaver(vm.screensaver.pictures)
                     }
                 }
             }
@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
 
     /** Any key puts the idle time back to zero; while the screensaver shows, the key that wakes it does nothing else. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        val covered = vm.screensaverShown
+        val covered = vm.screensaver.shown
         if (event.action == android.view.KeyEvent.ACTION_DOWN || covered) vm.userActivity()
         return if (covered) true else super.dispatchKeyEvent(event)
     }
@@ -177,11 +177,16 @@ class MainActivity : ComponentActivity() {
                         onChannelStep = { vm.live.step(page.plan, it) },
                         liveNeighbours = { vm.live.neighbours(page.plan) },
                         onSearchSubtitles = { vm.searchSubtitles(page.plan, it) },
+                        secondSubtitleStart = { vm.secondSubtitle.initial(page.plan) },
+                        loadSecondSubtitle = { vm.secondSubtitle.cues(page.plan, it) },
+                        onSecondSubtitle = { vm.secondSubtitle.chosen(page.plan, it) },
                         loadSeasons = { vm.seasonsOf(page.plan.item) },
                         loadEpisodes = { seasonId -> vm.episodesOf(page.plan.item, seasonId) },
                         onPlayEpisode = { vm.playEpisode(it) },
                         sleepTimer = vm.sleepTimer,
                         onSleep = vm::changeSleepTimer,
+                        group = vm.sync.control(),
+                        startPaused = vm.sync.inGroup,
                     ),
                 )
             }

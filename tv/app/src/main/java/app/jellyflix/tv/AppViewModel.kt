@@ -3,16 +3,12 @@ package app.jellyflix.tv
 import android.app.Application
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.jellyflix.tv.data.Album
-import app.jellyflix.tv.data.FirstActivation
-import app.jellyflix.tv.data.SyncEngine
-import app.jellyflix.tv.data.SyncPrefsState
-import app.jellyflix.tv.data.SyncReport
 import app.jellyflix.tv.data.SyncSection
 import app.jellyflix.tv.data.SyncValues
 import app.jellyflix.tv.data.EndDecision
@@ -64,12 +60,6 @@ import app.jellyflix.tv.data.Libraries
 import app.jellyflix.tv.data.MenuItem
 import app.jellyflix.tv.data.MenuLayout
 import app.jellyflix.tv.data.NavStyle
-import app.jellyflix.tv.data.ChannelCategory
-import app.jellyflix.tv.data.LastChannel
-import app.jellyflix.tv.data.TvChannel
-import app.jellyflix.tv.data.neighbourChannel
-import app.jellyflix.tv.data.splitChannelName
-import app.jellyflix.tv.data.nextProgram
 import app.jellyflix.tv.data.Lyrics
 import app.jellyflix.tv.data.MediaItem
 import app.jellyflix.tv.data.PlaybackPlan
@@ -78,8 +68,6 @@ import app.jellyflix.tv.data.DirectOnlyException
 import app.jellyflix.tv.data.Playlist
 import app.jellyflix.tv.data.PluginsReport
 import app.jellyflix.tv.data.Section
-import app.jellyflix.tv.data.ScreensaverRating
-import app.jellyflix.tv.data.ScreensaverSource
 import app.jellyflix.tv.data.TvSettings
 import app.jellyflix.tv.data.Segment
 import app.jellyflix.tv.data.Session
@@ -119,9 +107,6 @@ private const val PAGE_SIZE = 60
 
 /** The SDK reads each response on the thread that called it, which must not be the main one. */
 private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
-
-/** A synced choice is sent this long after the last change. */
-private const val SYNC_SETTLE_MS = 4_000L
 
 /** The most hidden things the Settings list shows at once (it is a list of choices over the screen). */
 private const val HIDDEN_LIST_SHOWN = 40
@@ -189,7 +174,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateAutoplayNext(on: Boolean) {
         autoplayNext = on
         store.autoplayNext = on
-        scheduleSync()
+        prefsSync.schedule()
     }
 
     /** Subtitle look, quality limit, text size... (Settings). */
@@ -199,7 +184,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSettings(change: (TvSettings) -> TvSettings) {
         settings = change(settings)
         store.settings = settings
-        scheduleSync()
+        music?.applySound(settings.eq, settings.volumeLeveling)
+        prefsSync.schedule()
     }
 
     /** Background, accent, poster size and Home rows (Settings, Appearance). Painted from the very first frame. */
@@ -252,7 +238,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         appearance = change(appearance)
         store.appearance = appearance
         showLook(appearance)
-        scheduleSync()
+        prefsSync.schedule()
     }
 
     fun chooseCanvas(id: String) = updateAppearance { it.copy(theme = it.theme.copy(canvas = id)) }
@@ -262,6 +248,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun chooseNav(style: NavStyle) = updateAppearance { it.copy(nav = style) }
     fun updateMenu(change: (MenuLayout) -> MenuLayout) = updateAppearance { it.copy(menu = change(it.menu)) }
     fun updateHome(change: (HomeLayout) -> HomeLayout) = updateAppearance { it.copy(home = change(it.home)) }
+
+    /** Pins a collection to Home, or takes it off (the web client does the same, and the choice is synced). */
+    fun togglePin(collection: MediaItem) {
+        updateHome { it.pinToggled(HomeLayout.pinKey(collection.id)) }
+        session?.let { s -> launchSafe { refreshPinned(s) } }
+    }
+
+    private suspend fun refreshPinned(s: Session) {
+        home.pinned = runCatching { io { repo.pinnedRows(s, appearance.home.pinned) } }.getOrDefault(home.pinned)
+    }
 
     /** The server's plugins, read for Settings; null until the first answer. */
     var plugins by mutableStateOf<PluginsReport?>(null)
@@ -307,12 +303,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (l != null && l.anime.isNotEmpty()) add(MenuItem.Anime)
                 if (l != null && l.musicVideos.isNotEmpty()) add(MenuItem.MusicVideos)
                 if (l != null && l.books.isNotEmpty()) add(MenuItem.Books)
-                if (l != null && l.liveTv.isNotEmpty()) add(MenuItem.LiveTv)
+                // Kids mode: live channels and the modules (Retro TV, Match, Seerr) show things the age limit cannot judge, so they are left out.
+                if (l != null && l.liveTv.isNotEmpty() && !kids.on) add(MenuItem.LiveTv)
                 if (l != null && l.music.isNotEmpty()) add(MenuItem.Music)
                 if (hasCollections) add(MenuItem.Collections)
             }
             // The sections in the order the user chose (the names of both lists are the same), then Search and Settings.
-            return appearance.menu.arrange(available).map { Tab.valueOf(it.name) } + (if (modules.ready != null) listOf(Tab.Modules) else emptyList()) + Tab.Search + Tab.Settings
+            return appearance.menu.arrange(available).map { Tab.valueOf(it.name) } + (if (modules.ready != null && !kids.on) listOf(Tab.Modules) else emptyList()) + Tab.Search + Tab.Settings
         }
 
     var tab by mutableStateOf(Tab.Home)
@@ -353,7 +350,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         openById = { id -> launchSafe { session?.let { s -> open(io { repo.details(s, id) }) } } },
     )
 
-    /** Live TV: the channels, the guide, and the channel watched last. */
+    /** Commands for the video player on screen (it listens while it is open). */
+    val playerCommands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = 8)
+
+    /** Kids mode of the account in use (rules in data/Kids.kt, the filter in the repository). */
+    val kids = KidsController(
+        launchFor = { s, block -> launchFor(s, block) },
+        repo = repo,
+        store = store,
+        session = { session },
+        hasPin = { profiles.active?.hasPin == true },
+        onChanged = { forgetWhatWasShown() },
+        onReady = { loadHome() },
+        onUnavailable = { errorRes = it },
+    )
+
+    /** Watching together with a group of the server's own SyncPlay. */
+    val sync = SyncPlayController(
+        launch = { block -> launchSafe(block) },
+        repo = repo,
+        session = { session },
+        commands = playerCommands,
+        openTitle = { id, startMs ->
+            val s = session
+            if (s != null) launchSafe { play(io { repo.details(s, id) }, startMs) }
+        },
+        playerOpen = { pages.lastOrNull() is Page.Player },
+        fail = ::fail,
+    )
+
+    /** The "Watch together" choices: join or make a group, leave it, or start [item] for everyone in it. */
+    fun openTogether(item: MediaItem?) {
+        val s = session ?: return
+        val group = sync.state.group
+        if (group != null) {
+            val choices = ArrayList<DialogChoice>()
+            if (item != null) choices += DialogChoice(str(R.string.together_play_here)) { sync.playForGroup(item.id) }
+            choices += DialogChoice(str(R.string.together_leave)) { sync.leave() }
+            dialog = DialogSpec(str(R.string.together_in, group.name, group.participants.size), choices)
+            return
+        }
+        launchFor(s) {
+            val found = runCatching { io { repo.syncPlay.groups(s) } }
+            val groups = found.getOrDefault(emptyList())
+            val choices = ArrayList<DialogChoice>()
+            choices += DialogChoice(str(R.string.together_create)) { sync.create(str(R.string.together_group_name, userName), item?.id) }
+            groups.forEach { g -> choices += DialogChoice(str(R.string.together_join, g.name, g.participants.size)) { sync.join(g) } }
+            val title = when {
+                found.isFailure -> str(R.string.together_error)
+                groups.isEmpty() -> str(R.string.together_none)
+                else -> str(R.string.together_title)
+            }
+            dialog = DialogSpec(title, choices)
+        }
+    }
+
     val live = LiveTvController(
         launch = { block -> launchSafe(block) },
         repo = repo,
@@ -402,8 +453,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Being controlled from another device -----------------------------------------------------------------
 
-    /** Commands for the video player on screen (it listens while it is open). */
-    val playerCommands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = 8)
     private var remoteJob: Job? = null
 
     /**
@@ -480,51 +529,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var capabilities by mutableStateOf<List<String>>(emptyList())
         private set
 
-    init {
-        launchSafe { capabilities = runCatching { io { repo.capabilitySummary() } }.getOrDefault(emptyList()) }
-        startScreensaverWatch()
-    }
+    /** The second line of subtitles (see SecondSubtitleController). */
+    val secondSubtitle = SecondSubtitleController(repo, store) { session }
 
-    // ---- Screensaver --------------------------------------------------------------------------------------------
-
-    /** True while the screensaver covers the screen; any key takes it away. */
-    var screensaverShown by mutableStateOf(false)
-        private set
-    var screensaverPictures by mutableStateOf<List<MediaItem>>(emptyList())
-        private set
-    private var lastInput = SystemClock.elapsedRealtime()
-    private var screensaverFor: Pair<ScreensaverSource, ScreensaverRating>? = null
+    /** The screensaver (see ScreensaverController): pictures from the library after a while without a key press. */
+    val screensaver = ScreensaverController(
+        launch = { block -> launchSafe(block) },
+        repo = repo,
+        session = { session },
+        settings = { settings },
+        occupied = { busy || pages.lastOrNull().let { it is Page.Player || it is Page.NowPlaying } },
+    )
 
     /** A key was pressed: the idle time starts again and a screensaver that was showing goes. */
-    fun userActivity() {
-        lastInput = SystemClock.elapsedRealtime()
-        screensaverShown = false
-    }
+    fun userActivity() = screensaver.userActivity()
 
-    private fun startScreensaverWatch() {
-        launchSafe {
-            while (true) {
-                delay(SCREENSAVER_CHECK_MS)
-                showScreensaverIfIdle()
-            }
-        }
-    }
-
-    /** Shows the screensaver when it is on, nothing has been pressed for as long as chosen, and nothing is playing or being started. */
-    private suspend fun showScreensaverIfIdle() {
-        val s = session ?: return
-        val minutes = settings.screensaver.minutes
-        if (minutes <= 0 || screensaverShown || busy) return
-        if (SystemClock.elapsedRealtime() - lastInput < minutes * 60_000L) return
-        val top = pages.lastOrNull()
-        if (top is Page.Player || top is Page.NowPlaying) return
-        val wanted = settings.screensaverSource to settings.screensaverRating
-        if (screensaverFor != wanted || screensaverPictures.isEmpty()) {
-            screensaverPictures = runCatching { io { repo.screensaverPictures(s, wanted.first, wanted.second) } }.getOrDefault(emptyList())
-            screensaverFor = wanted
-        }
-        // Nothing to show (no backdrops, or none within the rating): wait the whole time again before looking once more.
-        if (screensaverPictures.isEmpty()) lastInput = SystemClock.elapsedRealtime() else screensaverShown = true
+    init {
+        launchSafe { capabilities = runCatching { io { repo.capabilitySummary() } }.getOrDefault(emptyList()) }
+        screensaver.start()
     }
 
     // ---- Session ----------------------------------------------------------------------------------------------
@@ -615,26 +637,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         quickLink = null
     }
 
-    // ---- Sync of preferences with the account (rules: data/SyncPrefs.kt) --------------------------------------------------------
+    // ---- Sync of preferences with the account (see PrefsSyncController) -----------------------------------------------------------
 
-    /** Whether the sync is on, whether it is running, and how the last run went. */
-    var syncStatus by mutableStateOf(SyncStatus())
-        private set
-    private var syncJob: Job? = null
-    private var syncRunning = false
-
-    /** Stops a run whose account was left: what it holds and writes is the account in use's, which must stay untouched. */
-    private fun stillIn(s: Session) {
-        if (session?.accessToken != s.accessToken) throw CancellationException("The account was left")
-    }
-
-    private fun syncEngine(s: Session) = SyncEngine(
-        load = { io { repo.loadSyncText(s) } },
-        save = { text -> io { repo.saveSyncText(s, text) } },
-        values = { stillIn(s); SyncValues(appearance, settings, autoplayNext) },
+    val prefsSync = PrefsSyncController(
+        launch = { block -> launchSafe(block) },
+        repo = repo,
+        store = store,
+        session = { session },
+        values = { SyncValues(appearance, settings, autoplayNext) },
         setValues = { v ->
-            stillIn(s)
-            // What comes from the account is put in place without announcing it as a change of this TV's (that would send it back).
             appearance = v.look
             store.appearance = v.look
             showLook(v.look)
@@ -643,87 +654,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             autoplayNext = v.autoplayNext
             store.autoplayNext = v.autoplayNext
         },
-        state = { stillIn(s); store.syncState },
-        setState = { stillIn(s); store.syncState = it },
+        tell = { notice = str(it) },
+        ask = { what, useAccount, upload ->
+            dialog = DialogSpec(
+                str(R.string.sync_ask, what),
+                listOf(
+                    DialogChoice(str(R.string.sync_use_account)) { useAccount() },
+                    DialogChoice(str(R.string.sync_upload)) { upload() },
+                    DialogChoice(str(R.string.pin_cancel)) {},
+                ),
+            )
+        },
+        sectionName = { str(if (it == SyncSection.Appearance) R.string.sync_section_look else R.string.sync_section_playback) },
     )
 
-    /** Runs the sync now (when it is on), and says what changed if something came from another device. */
-    fun syncNow() {
-        val s = session ?: return
-        if (!store.syncState.enabled || syncRunning) return
-        syncRunning = true
-        syncStatus = syncStatus.copy(enabled = true, busy = true)
-        launchSafe {
-            try {
-                val report = syncEngine(s).run()
-                syncStatus = SyncStatus(store.syncState.enabled, false, report)
-                when {
-                    report.conflicts.isNotEmpty() -> notice = str(R.string.sync_conflict)
-                    report.applied.isNotEmpty() -> notice = str(R.string.sync_applied)
-                }
-            } finally {
-                syncRunning = false
-                syncStatus = syncStatus.copy(busy = false)
-            }
-        }
-    }
-
-    /** A synced choice changed on this TV: it is sent a few seconds after the last change, so going through choices makes one request. */
-    private fun scheduleSync() {
-        if (session == null || !store.syncState.enabled) return
-        syncJob?.cancel()
-        syncJob = launchSafe {
-            delay(SYNC_SETTLE_MS)
-            syncNow()
-        }
-    }
-
-    /** "Sync with my account": looks at the account first, and asks which side to use when it already has different choices. */
-    fun startSync() {
-        val s = session ?: return
-        launchSafe {
-            val engine = syncEngine(s)
-            val preview = runCatching { engine.preview() }.getOrElse {
-                if (it is CancellationException) throw it
-                notice = str(R.string.sync_failed)
-                return@launchSafe
-            }
-            if (preview is FirstActivation.Ask) {
-                val what = preview.sections.joinToString(", ") { str(if (it.section == SyncSection.Appearance) R.string.sync_section_look else R.string.sync_section_playback) }
-                dialog = DialogSpec(
-                    str(R.string.sync_ask, what),
-                    listOf(
-                        DialogChoice(str(R.string.sync_use_account)) { enableSync(useAccount = true) },
-                        DialogChoice(str(R.string.sync_upload)) { enableSync(useAccount = false) },
-                        DialogChoice(str(R.string.pin_cancel)) {},
-                    ),
-                )
-            } else {
-                enableSync(useAccount = false)
-            }
-        }
-    }
-
-    private fun enableSync(useAccount: Boolean) {
-        val s = session ?: return
-        syncStatus = SyncStatus(true, true, null)
-        launchSafe {
-            val report = runCatching { syncEngine(s).enable(useAccount) }.getOrElse {
-                if (it is CancellationException) throw it
-                notice = str(R.string.sync_failed)
-                SyncReport(error = it.message ?: "", at = System.currentTimeMillis())
-            }
-            syncStatus = SyncStatus(store.syncState.enabled, false, report)
-        }
-    }
-
-    fun stopSync() {
-        store.syncState = SyncPrefsState()
-        syncJob?.cancel()
-        syncStatus = SyncStatus()
-    }
-
     // ---- Accounts ---------------------------------------------------------------------------------------------
+
+    /** What was on screen was made with another limit: it is dropped, and the Google TV row with it, and everything is read again. */
+    private fun forgetWhatWasShown() {
+        HomeCache.clear(getApplication())
+        launchApp { io { WatchNext.clear(getApplication()) } }
+        pages.clear()
+        resetHome()
+        for (lib in listOf(movies, series, anime, musicVideos, books, collectionList)) resetLibrary(lib)
+        results = null
+        query = ""
+        tab = Tab.Home
+        homeLoaded = false
+        loadHome()
+    }
 
     /** The PIN screen of Settings (set, change, remove) while it is open. */
     var pinTask by mutableStateOf<PinTask?>(null)
@@ -822,11 +781,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         tab = Tab.Home
         live.restoreLast()
         hidden = store.hidden
+        // Kids mode is each account's own: its limit is read from the server before anything is asked for.
+        kids.enter()
         // The look is each account's own.
         appearance = store.appearance
         showLook(appearance)
         // What the main page showed last time (for this very account) goes up at once; the server's answer replaces it a moment later.
-        HomeCache.load(getApplication(), s)?.let { cached ->
+        // (With Kids mode on, nothing is taken from what an earlier visit saved: it was made before the limit was known to be in force.)
+        HomeCache.load(getApplication(), s)?.takeIf { !kids.on }?.let { cached ->
             libs = cached.libs
             home.lineup = cached.lineup
             home.continueRow = hidden.filterResume(cached.continueRow)
@@ -838,10 +800,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             home.newBooks = cached.newBooks
             home.collections = cached.collections
         }
-        loadHome()
+        if (kids.on) kids.start(s) else loadHome()
         startRemote()
+        sync.start()
         modules.start()
-        syncNow()
+        prefsSync.now()
     }
 
     /**
@@ -859,6 +822,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         resetAccountState()
         session = null
         commit(profiles.idle())
+    }
+
+    /**
+     * The Switch button of Settings. With Kids mode on it asks the account's PIN first: the picker can open an account that has no PIN, so
+     * without this a child could simply leave Kids mode by choosing another account.
+     */
+    fun requestSwitchProfile() {
+        if (kids.on) startPinTask(PinTask.Switch) else switchProfile()
     }
 
     /** "Who is watching?": leaves the account in use and shows the picker. */
@@ -958,6 +929,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         endAccountWork()
         remoteJob?.cancel()
         homeSaveJob?.cancel()
+        sync.stop()
         homeLoaded = false
         // The Google TV home row belongs to the launcher, which every account shares: it is emptied here, and the next account fills it.
         launchApp { io { WatchNext.clear(getApplication()) } }
@@ -967,9 +939,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         resetMusic()
         modules.reset()
         // The pictures of the screensaver belong to the account that was signed in: the next one asks for its own.
-        screensaverShown = false
-        screensaverPictures = emptyList()
-        screensaverFor = null
+        screensaver.reset()
         live.forgetLast()
         libs = null
         hasCollections = false
@@ -986,8 +956,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         hidden = HiddenItems()
         sleepTimer = null
         sleepJob?.cancel()
-        syncJob?.cancel()
-        syncStatus = SyncStatus()
+        prefsSync.reset()
         streakPending = null
         streakCount = 0
         notice = null
@@ -1007,6 +976,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         home.newMusicVideos = emptyList()
         home.newBooks = emptyList()
         home.collections = emptyList()
+        home.pinned = emptyList()
         home.watchLater = emptyList()
         home.playlists = emptyList()
         home.favorites = emptyList()
@@ -1068,7 +1038,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        const val SCREENSAVER_CHECK_MS = 10_000L
     }
 
     fun libraryOf(tab: Tab): LibraryState? = when (tab) {
@@ -1151,6 +1120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { io { repo.randomCollections(s) } }.getOrNull()?.let { home.collections = it }
                 saveHomeLater()
             }
+            launchSafe { refreshPinned(s) }
             launchSafe {
                 runCatching { io { repo.recommendations(s) } }.getOrNull()?.let { home.because = it }
             }
@@ -1606,6 +1576,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val player = MusicPlayer(getApplication(), s.serverUrl, s.accessToken, { repo.audioUrl(s, it) }, reporter)
         music = player
+        player.applySound(settings.eq, settings.volumeLeveling)
         musicTicker = launchSafe {
             while (true) {
                 delay(500)
@@ -2028,6 +1999,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         launchSafe {
             runCatching { io { repo.details(s, item.id) } }.getOrNull()?.let { state.full = it }
             // A movie of a collection links to it. Only a library with collections is worth asking.
+            state.full.tmdbId?.let { id ->
+                if (item.kind == BaseItemKind.MOVIE || item.kind == BaseItemKind.SERIES) {
+                    state.ratings = modules.ratingsFor(if (item.kind == BaseItemKind.SERIES) "tv" else "movie", id)
+                }
+            }
             val tmdb = state.full.tmdbCollection
             if (item.kind == BaseItemKind.MOVIE && hasCollections && tmdb != null) {
                 state.collection = runCatching { io { repo.collectionOf(s, tmdb) } }.getOrNull()
@@ -2404,7 +2380,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (audioLanguage == null && subtitleLanguage == null) return
         store.seriesTracks = withSeriesTracks(store.seriesTracks, seriesId) {
-            SeriesTracks(audioLanguage ?: it.audioLanguage, subtitleLanguage ?: it.subtitleLanguage)
+            it.copy(audioLanguage = audioLanguage ?: it.audioLanguage, subtitleLanguage = subtitleLanguage ?: it.subtitleLanguage)
         }
     }
 
@@ -2492,6 +2468,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun fail(e: Exception, fallback: Int = R.string.error_generic) {
         if (e is CancellationException) throw e
         android.util.Log.w("AppViewModel", "A request failed: ${e.javaClass.simpleName}: ${e.message}")
+        app.jellyflix.tv.data.ErrorLog.record("request", e)
         errorText = null
         val unauthorized = e is InvalidStatusException && e.status == 401
         errorRes = when {

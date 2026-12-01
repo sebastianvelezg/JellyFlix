@@ -6,8 +6,8 @@
 /** Bumped when an answer changes in a way an older app would misread. The app says which versions it understands. */
 export const API_VERSION = 1
 
-export type ModuleId = 'channels' | 'match' | 'seerr'
-export const MODULE_IDS: readonly ModuleId[] = ['channels', 'match', 'seerr']
+export type ModuleId = 'channels' | 'match' | 'seerr' | 'ratings' | 'health' | 'wrapped'
+export const MODULE_IDS: readonly ModuleId[] = ['channels', 'match', 'seerr', 'ratings', 'health', 'wrapped']
 
 export type ModuleState = 'ready' | 'needs-setup' | 'error'
 
@@ -15,7 +15,7 @@ export type ModuleState = 'ready' | 'needs-setup' | 'error'
  * The revision of each module's own answers. Bumped when that module changes in a way an older app would misread, without touching the
  * others: an app that understands Retro TV revision 1 keeps using it while Match moves to 2. `API_VERSION` is for the container as a whole.
  */
-export const MODULE_VERSIONS: Readonly<Record<ModuleId, number>> = { channels: 1, match: 2, seerr: 1 }
+export const MODULE_VERSIONS: Readonly<Record<ModuleId, number>> = { channels: 1, match: 2, seerr: 1, ratings: 1, health: 1, wrapped: 1 }
 
 export interface ModuleInfo {
   id: ModuleId
@@ -308,6 +308,14 @@ export interface MatchRoomView {
   winnerBy?: 'agreement' | 'coin' | 'none'
   /** When the Match ended without agreement: the films that came closest (most likes), best first, at most three. Empty if nobody liked any. */
   finalists?: MatchCard[]
+  /** The Jellyfin playlist where I saved the finalists "for another night", once I did. */
+  saved?: MatchSavedPlaylist
+}
+
+/** A playlist made from a Match's finalists. */
+export interface MatchSavedPlaylist {
+  playlistId: string
+  name: string
 }
 
 export interface MatchRoomSummary {
@@ -427,4 +435,110 @@ export interface SeerrRequests {
 export interface SeerrRequestResult {
   requestId: number
   status: SeerrRequestStatus
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Ratings ("what other sites think of a title")
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Where a score comes from. "rottenTomatoes" is the critics' score. */
+export type RatingSource = 'tmdb' | 'imdb' | 'rottenTomatoes' | 'metacritic' | 'trakt' | 'letterboxd'
+
+export interface ExternalRating {
+  source: RatingSource
+  /** Always 0 to 100, whatever the site's own scale (7.8 of 10 is 78). */
+  score: number
+  /** How many votes it rests on, when the site says. */
+  votes?: number
+}
+
+/** `GET /v1/ratings/:type/:tmdbId`: the scores that could be found (an empty list is a title nobody has scored). */
+export interface Ratings {
+  ratings: ExternalRating[]
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Library health (for administrators; it only reads)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * What is looked for. "noPoster": a movie or series with no cover. "noSubtitles": no subtitle in the language asked for (a series counts
+ * once, when any episode lacks it). "duplicates": the same movie or series twice (same TMDb id, or same name and year). "missingEpisodes":
+ * episodes Jellyfin lists as missing, per series. "likelyConverted": files that most players cannot play as they are (a video codec other
+ * than H.264, HEVC, VP9 or AV1, 10-bit H.264, or DTS / TrueHD sound); a guess from the codecs, not what a given player does.
+ */
+export type HealthCheckId = 'noPoster' | 'noSubtitles' | 'duplicates' | 'missingEpisodes' | 'likelyConverted'
+
+export interface HealthIssue {
+  /** The title in Jellyfin (a series' id for what is counted per series). */
+  id: string
+  name: string
+  year?: number
+  kind: 'Movie' | 'Series'
+  /** Short, in English: "2 copies", "5 episodes missing", "DTS audio". */
+  detail?: string
+}
+
+export interface HealthCheck {
+  id: HealthCheckId
+  /** How many titles have the problem (the list below shows only the first ones). */
+  count: number
+  samples: HealthIssue[]
+}
+
+/**
+ * `GET /v1/library-health?language=spa` while the scan is still being made (a big library takes minutes): the app asks again a few seconds
+ * later until it gets a `LibraryHealth`. The first ask starts the scan.
+ */
+export interface LibraryHealthPending {
+  scanning: true
+  /** How many items have been read so far. */
+  scanned: number
+}
+
+/** `GET /v1/library-health?language=spa`: what a scan of the library found. */
+export interface LibraryHealth {
+  /** Seconds since the epoch, when the scan was made (a scan is kept for fifteen minutes). */
+  generatedAt: number
+  /** How many items were read; `truncated` is true when the library was bigger than the scan reads. */
+  scanned: number
+  truncated: boolean
+  /** The subtitle language checked (an ISO 639-2 code such as "spa"). */
+  language: string
+  checks: HealthCheck[]
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Wrapped ("what you watched this year, or this month")
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface WrappedRank {
+  name: string
+  /** Titles (for a genre or a series: how many titles of it; for a movie: how many times it was played). */
+  count: number
+  /** The title or series in Jellyfin, when it is one. */
+  id?: string
+}
+
+/**
+ * `GET /v1/wrapped?period=2026` (a year) or `period=2026-11` (a month), and `scope=me` (the default) or `household` (administrators only:
+ * everybody's titles together). It is worked out from what Jellyfin keeps for each title: its last play date and how many times it was
+ * played. So a title counts in the period of its **last** play, and an earlier play of the same title in another year is not counted there.
+ */
+export interface Wrapped {
+  period: string
+  scope: 'me' | 'household'
+  movies: number
+  episodes: number
+  /** Hours, counting each title once (Jellyfin does not say how long each play lasted). */
+  hours: number
+  topGenres: WrappedRank[]
+  topSeries: WrappedRank[]
+  topMovies: WrappedRank[]
+  /** A year only: titles per month, "2026-01" to "2026-12". */
+  months?: Array<{ month: string; count: number }>
+  /** Household only: what each person watched. */
+  people?: Array<{ name: string; titles: number; hours: number }>
+  /** True when somebody had played more than the scan reads, so the figures are for the latest titles. */
+  truncated: boolean
 }
