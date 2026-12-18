@@ -154,8 +154,6 @@
     <string name="pick_empty_movies">No hay películas para elegir.</string>
     <string name="pick_empty_series">No hay nada por empezar ahora. Todas las series elegidas ya se empezaron, o la biblioteca aún se está escaneando.</string>
     <string name="hero_more_info">Más información</string>
-    <string name="hero_kind_movie">Película</string>
-    <string name="hero_kind_series">Serie</string>
     <string name="skip_intro">Saltar intro</string>
     <string name="skip_recap">Saltar resumen</string>
     <string name="skip_preview">Saltar avance</string>
@@ -195,7 +193,6 @@
     <string name="music_popular">Canciones populares</string>
     <string name="music_albums_of">Álbumes</string>
     <string name="music_songs">%1$d canciones</string>
-    <string name="music_now_playing">Sonando ahora</string>
     <string name="music_lyrics">Letra</string>
     <string name="music_queue">Cola</string>
     <string name="music_no_lyrics">Esta canción no tiene letra</string>
@@ -234,8 +231,11 @@
     <string name="row_watch_later">Ver más tarde</string>
     <string name="row_playlists">Tus listas</string>
     <string name="row_favorites">Tus favoritos</string>
-    <string name="playlist_titles">%1$d títulos</string>
-    <string name="playlist_title_one">1 título</string>
+    <plurals name="titles_count">
+        <item quantity="one">%1$d título</item>
+        <item quantity="other">%1$d títulos</item>
+        <item quantity="many">%1$d títulos</item>
+    </plurals>
     <string name="playlist_play_all">Reproducir todo</string>
     <string name="playlist_delete">Borrar esta lista</string>
     <string name="playlist_delete_confirm">¿Borrar la lista %1$s? Los títulos que tiene se quedan donde están.</string>
@@ -496,8 +496,8 @@
     <string name="appearance_posters_note">Las filas y cuadrículas se ajustan: con pósters más pequeños cabe una columna más; con más grandes, una menos.</string>
     <string name="appearance_menu">Botones del menú</string>
     <string name="appearance_menu_note">Lo que muestran Inicio, Películas, TV en vivo y los demás botones de arriba. Con las dos cosas, los nombres dejan su sitio a los iconos cuando no hay espacio.</string>
-    <string name="appearance_top_menu">Menú de arriba</string>
-    <string name="appearance_top_menu_note">Activa o desactiva las secciones de arriba y muévelas. Una sección para la que tus bibliotecas no tienen nada se omite de todos modos. Inicio siempre se queda.</string>
+    <string name="appearance_top_menu">Secciones del menú</string>
+    <string name="appearance_top_menu_note">Activa o desactiva las secciones del menú y cambia su orden. Una sección para la que tus bibliotecas no tienen nada se omite de todos modos. Inicio siempre se queda.</string>
     <string name="appearance_restore_menu">Restaurar el menú</string>
     <string name="nav_style_full">Iconos y nombres</string>
     <string name="nav_style_icons">Solo iconos</string>
@@ -788,4 +788,10 @@
     <!-- Finding servers and several servers -->
     <string name="signin_found">Encontrados en tu red</string>
     <string name="profiles_add_server">Añadir una cuenta de otro servidor</string>
+    <string name="appearance_menu_place">Posición del menú</string>
+    <string name="appearance_menu_place_note">El menú lateral solo muestra iconos y se abre con sus nombres al moverte a él. La barra de arriba es como se veía la app antes.</string>
+    <string name="menu_place_side">A la izquierda</string>
+    <string name="menu_place_top">Arriba</string>
+    <string name="ends_at">Termina a las %1$s</string>
+    <string name="episodes_title">Episodios</string>
 </resources>

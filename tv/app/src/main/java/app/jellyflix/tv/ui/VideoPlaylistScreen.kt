@@ -45,7 +45,7 @@ fun VideoPlaylistScreen(vm: AppViewModel, state: VideoPlaylistState) {
     LaunchedEffect(state, entries?.isNotEmpty()) { if (entries?.isNotEmpty() == true) play.requestFocusSoon() }
     Row(Modifier.fillMaxSize().padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         Column(Modifier.width(280.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.width(200.dp).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Palette.Surface)) {
+            Box(Modifier.width(200.dp).aspectRatio(1f).clip(Corners.Card).background(Palette.Surface)) {
                 AsyncImage(
                     model = state.playlist.imageUrl ?: entries?.firstOrNull()?.item?.posterUrl,
                     contentDescription = state.playlist.name,
@@ -53,8 +53,8 @@ fun VideoPlaylistScreen(vm: AppViewModel, state: VideoPlaylistState) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            Text(state.playlist.name, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3)
-            (entries?.size ?: state.playlist.itemCount)?.let { Text(titlesLabel(it), fontSize = 14.sp, color = Palette.TextDim) }
+            Text(state.playlist.name, fontSize = TypeSize.Headline, letterSpacing = TightTracking, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3)
+            (entries?.size ?: state.playlist.itemCount)?.let { Text(titlesLabel(it), fontSize = TypeSize.Small, color = Palette.TextDim) }
             Pill(
                 stringResource(R.string.playlist_play_all),
                 onClick = { vm.playPlaylist(state) },

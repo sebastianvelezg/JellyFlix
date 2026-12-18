@@ -32,7 +32,8 @@ class WatchNextArt : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
 
     companion object {
-        const val AUTHORITY = "app.jellyflix.tv.art"
+        // Follows the application id, so a debug build (".debug") installs beside the release one without a clash.
+        const val AUTHORITY = BuildConfig.APPLICATION_ID + ".art"
         private val namePattern = Regex("[0-9a-f]{40}\\.jpg")
 
         fun folder(context: Context): File = File(context.cacheDir, "watchnext").also { it.mkdirs() }

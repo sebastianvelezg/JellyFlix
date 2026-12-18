@@ -39,8 +39,8 @@ fun PersonScreen(vm: AppViewModel, state: PersonState) {
             Box(Modifier.width(200.dp).aspectRatio(1f).clip(CircleShape).background(Palette.Surface)) {
                 AsyncImage(model = person.imageUrl, contentDescription = person.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            Text(person.name, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(stringResource(R.string.person_known_for), fontSize = 14.sp, color = Palette.TextDim)
+            Text(person.name, fontSize = TypeSize.Headline, letterSpacing = TightTracking, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.person_known_for), fontSize = TypeSize.Small, color = Palette.TextDim)
         }
         when {
             items == null -> Hint(stringResource(R.string.loading), Modifier.padding(top = 56.dp))

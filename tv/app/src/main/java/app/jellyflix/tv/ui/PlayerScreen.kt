@@ -1,5 +1,8 @@
 package app.jellyflix.tv.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.shape.CircleShape
 import android.net.Uri
 import android.view.KeyEvent
 import android.view.ViewGroup
@@ -608,11 +611,16 @@ fun PlayerScreen(
         Box(Modifier.fillMaxSize().padding(horizontal = insetX, vertical = insetY)) {
         // Starting a stream, or waiting for data after a seek: say so instead of leaving a black screen.
         if (buffering) {
-            androidx.compose.material3.CircularProgressIndicator(
-                color = Palette.Accent,
-                strokeWidth = 5.dp,
-                modifier = Modifier.align(Alignment.Center).size(56.dp),
-            )
+            // A quiet white ring with the title under it, so the wait says what it is waiting for.
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.15f),
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(44.dp),
+                )
+                Text(plan.item.title, fontSize = TypeSize.Body, color = Palette.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if ((askActive != null || nextShown) && !panelOpen) {
             Pill(
@@ -636,14 +644,14 @@ fun PlayerScreen(
         secondText?.takeIf { !panelOpen }?.let { line ->
             Text(
                 line,
-                fontSize = 28.sp,
+                fontSize = TypeSize.Headline, letterSpacing = TightTracking,
                 color = Color(settings.subtitleColor.argb),
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 8.dp)
                     .fillMaxWidth(0.8f)
-                    .background(if (settings.subtitleBackground == SubtitleBackground.Box) Color(0xCC000000) else Color(0x66000000), RoundedCornerShape(8.dp))
+                    .background(if (settings.subtitleBackground == SubtitleBackground.Box) Palette.ScrimStrong else Color(0x66000000), Corners.Small)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
@@ -659,7 +667,7 @@ fun PlayerScreen(
             // The number of the channel in a corner, like the logo of a television channel.
             Text(
                 channel.view.number.toString(),
-                fontSize = 26.sp,
+                fontSize = TypeSize.Headline, letterSpacing = TightTracking,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
                 color = Color(0x99FFFFFF),
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 28.dp),
@@ -696,7 +704,7 @@ fun PlayerScreen(
             actions.liveNeighbours()?.let { (before, after) ->
                 Text(
                     stringResource(R.string.live_neighbours, before, after),
-                    fontSize = 15.sp,
+                    fontSize = TypeSize.Body,
                     color = Palette.TextDim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -709,9 +717,9 @@ fun PlayerScreen(
             if (!panelOpen) {
                 Text(
                     stringResource(R.string.together_badge, g.groupName, g.people),
-                    fontSize = 14.sp,
+                    fontSize = TypeSize.Small,
                     color = Color.White,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 24.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 24.dp).background(Palette.Scrim, Corners.Small).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }
@@ -819,103 +827,139 @@ private fun Controls(
 ) {
     // Only the controls follow the clock; the rest of the screen is not redrawn twice a second.
     val position = position()
+    // The name of the round button the remote is on, under its own group: the transport on the left, the rest on the right.
+    var leftHint by remember { mutableStateOf<String?>(null) }
+    var rightHint by remember { mutableStateOf<String?>(null) }
+    val focusLeft: (String?) -> Unit = { leftHint = it }
+    val focusRight: (String?) -> Unit = { rightHint = it }
     Box(Modifier.fillMaxSize()) {
+        // No panel: the picture darkens towards the bottom, and the words and buttons sit straight on it.
         Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(260.dp).background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000))),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.55f).background(
+                Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.6f), 1f to Color.Black.copy(alpha = 0.92f)),
             ),
         )
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 64.dp, end = 64.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // One panel of glass: what is playing, the bar and the buttons.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0x99101418))
-                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp))
-                    .padding(horizontal = 28.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (channel != null) {
-                    ChannelInfo(channel, position)
-                } else {
-                    // A channel is named without the quality and notes playlists put in its name; those go beneath.
-                    val channelName = remember(plan.item.id) { if (plan.item.isChannel) splitChannelName(plan.item.title) else null }
-                    Text(channelName?.title ?: plan.item.title, fontSize = 24.sp, color = Color.White)
-                    channelName?.tags?.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), fontSize = 15.sp, color = Palette.TextDim) }
-                    plan.item.subtitle?.takeIf { plan.item.isEpisodeLike() }?.let { Text(it, fontSize = 15.sp, color = Palette.TextDim) }
-                }
-                if (plan.transcoding) Text(stringResource(R.string.player_converting), fontSize = 13.sp, color = Palette.TextDim)
-                currentChapter?.let { chapter ->
-                    Text(chapterName(chapters.indexOf(chapter), chapter), fontSize = 14.sp, color = Palette.TextDim)
-                }
+            if (channel != null) {
+                ChannelInfo(channel, position)
+            } else {
+                // A channel is named without the quality and notes playlists put in its name; those go beneath.
+                val channelName = remember(plan.item.id) { if (plan.item.isChannel) splitChannelName(plan.item.title) else null }
+                Text(channelName?.title ?: plan.item.title, fontSize = TypeSize.Headline, fontWeight = FontWeight.SemiBold, letterSpacing = TightTracking, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // One quiet line under the title: the episode, the chapter, the notes a playlist puts in a channel's name.
+                val under = listOfNotNull(
+                    plan.item.subtitle?.takeIf { plan.item.isEpisodeLike() },
+                    currentChapter?.let { chapterName(chapters.indexOf(it), it) },
+                ) + (channelName?.tags ?: emptyList())
+                if (under.isNotEmpty()) Text(under.joinToString(" · "), fontSize = TypeSize.Body, color = Palette.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (plan.transcoding) Text(stringResource(R.string.player_converting), fontSize = TypeSize.Small, color = Palette.TextDim)
 
-                // Where the playhead is, pictured: on the same line as the bar (the time labels have a fixed width on both sides).
-                if (picture != null) {
-                    val pictureWidth = 200.dp
-                    Row(Modifier.fillMaxWidth().height(pictureWidth * pictureRatio)) {
-                        Spacer(Modifier.width(TIME_LABEL_WIDTH + BAR_GAP))
-                        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                            val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                            val x = (maxWidth * fraction - pictureWidth / 2).coerceIn(0.dp, (maxWidth - pictureWidth).coerceAtLeast(0.dp))
-                            Image(
-                                bitmap = picture,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .offset(x = x)
-                                    .width(pictureWidth)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .border(2.dp, Color.White, RoundedCornerShape(8.dp)),
-                            )
-                        }
-                        Spacer(Modifier.width(TIME_LABEL_WIDTH + BAR_GAP))
+            // Where the playhead is, pictured: on the same line as the bar (the time labels have a fixed width on both sides).
+            if (picture != null) {
+                val pictureWidth = 200.dp
+                Row(Modifier.fillMaxWidth().height(pictureWidth * pictureRatio)) {
+                    Spacer(Modifier.width(TIME_LABEL_WIDTH + BAR_GAP))
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                        val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                        val x = (maxWidth * fraction - pictureWidth / 2).coerceIn(0.dp, (maxWidth - pictureWidth).coerceAtLeast(0.dp))
+                        Image(
+                            bitmap = picture,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .offset(x = x)
+                                .width(pictureWidth)
+                                .fillMaxHeight()
+                                .clip(Corners.Small)
+                                .border(2.dp, Color.White, Corners.Small),
+                        )
                     }
+                    Spacer(Modifier.width(TIME_LABEL_WIDTH + BAR_GAP))
                 }
-                if (plan.liveStreamId != null) {
-                    // A live channel has no length: say so instead of a bar.
-                    Text(stringResource(R.string.player_live), fontSize = 14.sp, color = Color.White)
-                } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BAR_GAP)) {
-                    Text(formatTime(position), fontSize = 14.sp, color = Color.White, modifier = Modifier.width(TIME_LABEL_WIDTH))
+            }
+            if (plan.liveStreamId != null) {
+                // A live channel has no length: say so instead of a bar.
+                Text(stringResource(R.string.player_live), fontSize = TypeSize.Small, color = Color.White)
+            } else Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BAR_GAP)) {
+                val tabular = TextStyle(fontFeatureSettings = "tnum")
+                Text(formatTime(position), style = tabular, fontSize = TypeSize.Small, color = Color.White, modifier = Modifier.width(TIME_LABEL_WIDTH))
+                val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                Box(Modifier.weight(1f).height(16.dp), contentAlignment = Alignment.CenterStart) {
+                    // The bar: what is left in a faint white, what was played in the accent, a thin gap at every chapter.
                     Box(
-                        Modifier.weight(1f).height(5.dp).background(Color(0x55FFFFFF)).drawBehind {
-                            // A thin gap in the bar at every chapter.
+                        Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.22f)).drawBehind {
+                            drawRect(Palette.Accent, size = Size(size.width * fraction, size.height))
                             if (duration > 0) chapters.drop(1).forEach {
                                 val x = size.width * (it.startMs.toFloat() / duration).coerceIn(0f, 1f)
-                                drawRect(Color.Black, Offset(x - 1.5f, 0f), Size(3f, size.height))
+                                drawRect(Color.Black.copy(alpha = 0.7f), Offset(x - 2f, 0f), Size(4f, size.height))
                             }
                         },
-                    ) {
-                        val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Palette.Accent))
+                    )
+                    // The playhead.
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        Box(
+                            Modifier
+                                .offset(x = (maxWidth * fraction - 7.dp).coerceIn(0.dp, (maxWidth - 14.dp).coerceAtLeast(0.dp)))
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                        )
                     }
-                    Text(formatTime(duration), fontSize = 14.sp, color = Color.White, textAlign = TextAlign.End, modifier = Modifier.width(TIME_LABEL_WIDTH))
                 }
+                Text(formatTime(duration), style = tabular, fontSize = TypeSize.Small, color = Palette.TextSoft, textAlign = TextAlign.End, modifier = Modifier.width(TIME_LABEL_WIDTH))
+            }
+            if (channel != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Pill(
                         stringResource(if (playing) R.string.player_pause else R.string.player_play),
                         onClick = onTogglePlay,
                         modifier = Modifier.focusRequester(playPause),
                     )
-                    if (channel != null) {
-                        Pill(stringResource(R.string.modules_player_previous), onClick = channel.onPrevious)
-                        Pill(stringResource(R.string.modules_player_start_over), onClick = channel.onStartOver)
-                        Pill(stringResource(R.string.modules_player_next), onClick = channel.onNext)
-                        if (!isLive(channel.behindSeconds(position))) Pill(stringResource(R.string.modules_player_go_live), onClick = channel.onLive, accent = true)
-                        Pill(stringResource(R.string.modules_player_channel_down), onClick = { channel.onStep(-1) })
-                        Pill(stringResource(R.string.modules_player_channel_up), onClick = { channel.onStep(1) })
-                        Pill(stringResource(R.string.modules_player_guide), onClick = onGuide)
-                    } else if (plan.liveStreamId == null) {
-                        Pill(stringResource(R.string.player_back_10), onClick = onBack)
-                        Pill(stringResource(R.string.player_forward_10), onClick = onForward)
-                    }
+                    Pill(stringResource(R.string.modules_player_previous), onClick = channel.onPrevious)
+                    Pill(stringResource(R.string.modules_player_start_over), onClick = channel.onStartOver)
+                    Pill(stringResource(R.string.modules_player_next), onClick = channel.onNext)
+                    if (!isLive(channel.behindSeconds(position))) Pill(stringResource(R.string.modules_player_go_live), onClick = channel.onLive, accent = true)
+                    Pill(stringResource(R.string.modules_player_channel_down), onClick = { channel.onStep(-1) })
+                    Pill(stringResource(R.string.modules_player_channel_up), onClick = { channel.onStep(1) })
+                    Pill(stringResource(R.string.modules_player_guide), onClick = onGuide)
                     Pill(stringResource(R.string.player_audio_subtitles), onClick = onTracks)
                     if (chapters.size > 1) Pill(stringResource(R.string.player_chapters), onClick = onChapters)
-                    if (channel == null && plan.liveStreamId == null) Pill(stringResource(R.string.player_sleep), onClick = onSleep)
-                    if (onEpisodes != null) Pill(stringResource(R.string.player_episodes), onClick = onEpisodes)
                     Pill(stringResource(R.string.player_info), onClick = onInfo, selected = showInfo)
+                }
+            } else {
+                // The transport in the middle of the left (back, play, forward), the rest as round buttons on the right; the name of the
+                // one the remote is on shows under the row.
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        val live = plan.liveStreamId != null
+                        if (!live) ActionIcon(R.drawable.ic_replay, stringResource(R.string.player_back_10), onBack, focusLeft, badge = "10")
+                        ActionIcon(
+                            if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                            stringResource(if (playing) R.string.player_pause else R.string.player_play),
+                            onTogglePlay,
+                            focusLeft,
+                            primary = true,
+                            diameter = 60.dp,
+                            modifier = Modifier.focusRequester(playPause),
+                        )
+                        if (!live) ActionIcon(R.drawable.ic_replay, stringResource(R.string.player_forward_10), onForward, focusLeft, badge = "10", mirrored = true)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ActionIcon(R.drawable.ic_subtitles, stringResource(R.string.player_audio_subtitles), onTracks, focusRight)
+                        if (chapters.size > 1) ActionIcon(R.drawable.ic_chapters, stringResource(R.string.player_chapters), onChapters, focusRight)
+                        if (plan.liveStreamId == null) ActionIcon(R.drawable.ic_timer, stringResource(R.string.player_sleep), onSleep, focusRight)
+                        if (onEpisodes != null) ActionIcon(R.drawable.ic_episodes, stringResource(R.string.player_episodes), onEpisodes, focusRight)
+                        ActionIcon(R.drawable.ic_info, stringResource(R.string.player_info), onInfo, focusRight, on = showInfo)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(20.dp)) {
+                    Text(leftHint.orEmpty(), fontSize = TypeSize.Small, color = Palette.TextSoft)
+                    Spacer(Modifier.weight(1f))
+                    Text(rightHint.orEmpty(), fontSize = TypeSize.Small, color = Palette.TextSoft)
                 }
             }
         }
@@ -938,11 +982,11 @@ private fun ChannelInfo(channel: ChannelUi, positionMs: Long) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ChannelBadge(view.number, view.color, size = 34.dp)
-            Text(view.name, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White)
+            Text(view.name, fontSize = TypeSize.Lead, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White)
             val live = isLive(behind)
             Text(
                 if (live) stringResource(R.string.player_live) else stringResource(if (behind > 0) R.string.modules_behind else R.string.modules_ahead, spanText(behind)),
-                fontSize = 13.sp,
+                fontSize = TypeSize.Small,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 color = Color.White,
                 modifier = Modifier
@@ -952,14 +996,14 @@ private fun ChannelInfo(channel: ChannelUi, positionMs: Long) {
             )
             Spacer(Modifier.weight(1f))
             view.upNext?.let {
-                Text(stringResource(R.string.modules_next_at, clockOf(it.start), it.shownTitle()), fontSize = 14.sp, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.45f), textAlign = TextAlign.End)
+                Text(stringResource(R.string.modules_next_at, clockOf(it.start), it.shownTitle()), fontSize = TypeSize.Small, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.45f), textAlign = TextAlign.End)
             }
         }
         if (current != null) {
-            Text(current.title, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(current.title, fontSize = TypeSize.Headline, letterSpacing = TightTracking, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(current.subtitle, "${clockOf(current.start)} – ${clockOf(current.end)}").joinToString(" · "),
-                fontSize = 15.sp, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = TypeSize.Body, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -971,25 +1015,25 @@ private fun ChannelOsdCard(osd: app.jellyflix.tv.ChannelOsdState, onStartOver: (
     Column(
         modifier = modifier
             .width(720.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(Corners.Panel)
             .background(Color(0xB3101418))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp))
+            .border(1.dp, Palette.Line, Corners.Panel)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.modules_osd_now), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFDC2626)).padding(horizontal = 8.dp, vertical = 3.dp))
-            Text(osd.now.shownTitle(), fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.modules_osd_now), fontSize = TypeSize.Tiny, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFDC2626)).padding(horizontal = 8.dp, vertical = 3.dp))
+            Text(osd.now.shownTitle(), fontSize = TypeSize.Title, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         osd.next?.let {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.modules_osd_next), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xCCFFFFFF), modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp))
-                Text("${clockOf(it.start)}  ${it.shownTitle()}", fontSize = 17.sp, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.modules_osd_next), fontSize = TypeSize.Tiny, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xCCFFFFFF), modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Palette.Line).padding(horizontal = 8.dp, vertical = 3.dp))
+                Text("${clockOf(it.start)}  ${it.shownTitle()}", fontSize = TypeSize.Lead, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         osd.joinedMinute?.let { minute ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
-                Text(stringResource(R.string.modules_joined_minute, minute), fontSize = 16.sp, color = Color.White)
+                Text(stringResource(R.string.modules_joined_minute, minute), fontSize = TypeSize.Body, color = Color.White)
                 Pill(stringResource(R.string.modules_start_beginning), onClick = onStartOver, accent = true, modifier = Modifier.focusRequester(joinFocus))
             }
         }
@@ -1006,7 +1050,7 @@ private fun ChannelGuidePanel(channel: ChannelUi, onPick: (ModuleProgram) -> Uni
     val liveStart = view.programs.firstOrNull { it.start <= live && live < it.end }?.start
     val shown = view.programs.filter { liveStart == null || it.start >= liveStart - 3 * 3600 }
     LaunchedEffect(shown.size) { first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
+    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -1017,7 +1061,7 @@ private fun ChannelGuidePanel(channel: ChannelUi, onPick: (ModuleProgram) -> Uni
                 .padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.modules_guide_title, view.name), fontSize = 20.sp, color = Color.White)
+            Text(stringResource(R.string.modules_guide_title, view.name), fontSize = TypeSize.Title, color = Color.White)
             shown.forEach { program ->
                 val isLiveNow = program.start == liveStart
                 val viewing = program.start == view.currentStart
@@ -1052,7 +1096,7 @@ private fun TracksPanel(
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
+    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -1063,7 +1107,7 @@ private fun TracksPanel(
                 .padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.player_audio), fontSize = 20.sp, color = Color.White)
+            Text(stringResource(R.string.player_audio), fontSize = TypeSize.Title, color = Color.White)
             plan.audioTracks.forEachIndexed { i, track ->
                 TrackPill(
                     track.label,
@@ -1072,7 +1116,7 @@ private fun TracksPanel(
                     modifier = if (track.index == plan.audioIndex || (plan.audioIndex == null && i == 0)) Modifier.focusRequester(first) else Modifier,
                 )
             }
-            Text(stringResource(R.string.player_subtitles), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 16.dp))
+            Text(stringResource(R.string.player_subtitles), fontSize = TypeSize.Title, color = Color.White, modifier = Modifier.padding(top = 16.dp))
             TrackPill(stringResource(R.string.player_subtitles_off), selected = plan.subtitleIndex == null, onClick = { onChoose(null, -1) })
             plan.subtitleTracks.forEach { track ->
                 TrackPill(track.label, selected = track.index == plan.subtitleIndex, onClick = { onChoose(null, track.index) })
@@ -1080,9 +1124,9 @@ private fun TracksPanel(
             if (!plan.item.isChannel) Pill(stringResource(R.string.player_subtitles_search), onClick = onSearch)
             val secondChoices = app.jellyflix.tv.data.secondChoices(plan.subtitleTracks, plan.subtitleIndex)
             if (plan.subtitleIndex != null && secondChoices.isNotEmpty()) {
-                Text(stringResource(R.string.player_second_subtitle), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 16.dp))
+                Text(stringResource(R.string.player_second_subtitle), fontSize = TypeSize.Title, color = Color.White, modifier = Modifier.padding(top = 16.dp))
                 if (!secondAllowed) {
-                    Text(stringResource(R.string.player_second_styled), fontSize = 15.sp, color = Palette.TextDim)
+                    Text(stringResource(R.string.player_second_styled), fontSize = TypeSize.Body, color = Palette.TextDim)
                 } else {
                     TrackPill(stringResource(R.string.player_subtitles_off), selected = second == null, onClick = { onSecond(null) })
                     secondChoices.forEach { track -> TrackPill(track.label, selected = track.index == second?.index, onClick = { onSecond(track) }) }
@@ -1117,7 +1161,7 @@ private fun EpisodesPanel(
     }
     // The focus goes to the episode on, once the list is there.
     LaunchedEffect(episodes) { if (episodes != null) first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
+    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -1128,7 +1172,7 @@ private fun EpisodesPanel(
                 .padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(current.title, fontSize = 20.sp, color = Color.White)
+            Text(current.title, fontSize = TypeSize.Title, color = Color.White)
             if (seasons.size > 1) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     seasons.forEach { season ->
@@ -1138,7 +1182,7 @@ private fun EpisodesPanel(
             }
             val list = episodes
             if (list == null) {
-                Text(stringResource(R.string.loading), fontSize = 15.sp, color = Palette.TextDim)
+                Text(stringResource(R.string.loading), fontSize = TypeSize.Body, color = Palette.TextDim)
             } else {
                 list.forEachIndexed { i, episode ->
                     val label = listOfNotNull(episode.episodeNumber?.let { "E$it" }, episode.name).joinToString(" · ") + if (episode.played) "  ✓" else ""

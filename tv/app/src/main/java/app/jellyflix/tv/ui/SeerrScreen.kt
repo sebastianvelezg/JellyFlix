@@ -118,7 +118,7 @@ private fun SeerrSearchView(vm: AppViewModel) {
             )
             Pill(stringResource(R.string.seerr_my_requests), onClick = seerr::showRequests)
         }
-        seerr.error?.let { Text(it, fontSize = 15.sp, color = Color(0xFFFFB4B4), modifier = Modifier.padding(horizontal = 48.dp)) }
+        seerr.error?.let { Text(it, fontSize = TypeSize.Body, color = Palette.Error, modifier = Modifier.padding(horizontal = 48.dp)) }
         when {
             seerr.results.isEmpty() && seerr.working -> Hint(stringResource(R.string.loading))
             seerr.results.isEmpty() && seerr.searched -> Hint(stringResource(R.string.seerr_nothing))
@@ -144,7 +144,7 @@ private fun SeerrSearchView(vm: AppViewModel) {
 private fun SeerrCard(title: SeerrTitle, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.Surface3,
             contentColor = Color.White,
@@ -152,20 +152,20 @@ private fun SeerrCard(title: SeerrTitle, onClick: () -> Unit) {
             focusedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = RoundedCornerShape(12.dp)),
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = Corners.Card),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
         Column {
             val url = seerrPosterUrl(title.posterPath)
             if (url != null) AsyncImage(url, contentDescription = title.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(250.dp))
-            else Text(title.title, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().height(250.dp).padding(12.dp))
+            else Text(title.title, fontSize = TypeSize.Body, modifier = Modifier.fillMaxWidth().height(250.dp).padding(12.dp))
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     listOfNotNull(title.title, title.year?.toString()).joinToString(" · "),
-                    fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = TypeSize.Small, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Text(statusText(title.status), fontSize = 12.sp, color = if (title.status == "available") Palette.Accent else Palette.TextDim, maxLines = 1)
+                Text(statusText(title.status), fontSize = TypeSize.Tiny, color = if (title.status == "available") Palette.Accent else Palette.TextDim, maxLines = 1)
             }
         }
     }
@@ -186,15 +186,15 @@ private fun SeerrTitleView(vm: AppViewModel) {
     val reached = quota?.restricted == true
     Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         val url = seerrPosterUrl(title.posterPath)
-        if (url != null) AsyncImage(url, contentDescription = title.title, contentScale = ContentScale.Crop, modifier = Modifier.width(260.dp).height(390.dp).clip(RoundedCornerShape(14.dp)))
+        if (url != null) AsyncImage(url, contentDescription = title.title, contentScale = ContentScale.Crop, modifier = Modifier.width(260.dp).height(390.dp).clip(Corners.Card))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(listOfNotNull(title.title, title.year?.toString()).joinToString(" · "), fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-            Text(statusText(title.status), fontSize = 18.sp, color = Palette.Accent, fontWeight = FontWeight.Medium)
-            detail.tagline?.let { Text(it, fontSize = 16.sp, color = Palette.TextDim) }
-            title.overview?.let { Text(it, fontSize = 16.sp, color = Color.White, maxLines = 8, overflow = TextOverflow.Ellipsis) }
+            Text(listOfNotNull(title.title, title.year?.toString()).joinToString(" · "), fontSize = TypeSize.Headline, letterSpacing = TightTracking, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(statusText(title.status), fontSize = TypeSize.Lead, color = Palette.Accent, fontWeight = FontWeight.Medium)
+            detail.tagline?.let { Text(it, fontSize = TypeSize.Body, color = Palette.TextDim) }
+            title.overview?.let { Text(it, fontSize = TypeSize.Body, color = Color.White, maxLines = 8, overflow = TextOverflow.Ellipsis) }
             if (detail.seasons.isNotEmpty()) {
                 val inLibrary = detail.seasons.count { it.status == "available" }
-                Text(stringResource(R.string.seerr_seasons, detail.seasons.size, inLibrary), fontSize = 15.sp, color = Palette.TextDim)
+                Text(stringResource(R.string.seerr_seasons, detail.seasons.size, inLibrary), fontSize = TypeSize.Body, color = Palette.TextDim)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
                 if (title.jellyfinId != null) {
@@ -210,10 +210,10 @@ private fun SeerrTitleView(vm: AppViewModel) {
                 }
                 Pill(stringResource(R.string.seerr_my_requests), onClick = seerr::showRequests)
             }
-            if (title.canAskMore && !allowed) Text(stringResource(R.string.seerr_cannot_request), fontSize = 15.sp, color = Palette.TextDim)
-            if (title.canAskMore && allowed && reached) Text(stringResource(R.string.seerr_quota_reached), fontSize = 15.sp, color = Color(0xFFFFB4B4))
-            quota?.remaining?.takeIf { title.canAskMore && allowed && !reached }?.let { Text(stringResource(R.string.seerr_quota_left, it), fontSize = 14.sp, color = Palette.TextDim) }
-            seerr.error?.let { Text(it, fontSize = 15.sp, color = Color(0xFFFFB4B4)) }
+            if (title.canAskMore && !allowed) Text(stringResource(R.string.seerr_cannot_request), fontSize = TypeSize.Body, color = Palette.TextDim)
+            if (title.canAskMore && allowed && reached) Text(stringResource(R.string.seerr_quota_reached), fontSize = TypeSize.Body, color = Palette.Error)
+            quota?.remaining?.takeIf { title.canAskMore && allowed && !reached }?.let { Text(stringResource(R.string.seerr_quota_left, it), fontSize = TypeSize.Small, color = Palette.TextDim) }
+            seerr.error?.let { Text(it, fontSize = TypeSize.Body, color = Palette.Error) }
         }
     }
 }
@@ -222,8 +222,8 @@ private fun SeerrTitleView(vm: AppViewModel) {
 private fun SeerrRequestsView(vm: AppViewModel) {
     val seerr = vm.modules.seerr
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.seerr_my_requests), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-        seerr.error?.let { Text(it, fontSize = 15.sp, color = Color(0xFFFFB4B4)) }
+        Text(stringResource(R.string.seerr_my_requests), fontSize = TypeSize.Headline, letterSpacing = TightTracking, fontWeight = FontWeight.SemiBold, color = Color.White)
+        seerr.error?.let { Text(it, fontSize = TypeSize.Body, color = Palette.Error) }
         when {
             !seerr.requestsLoaded && seerr.working -> Hint(stringResource(R.string.loading))
             seerr.requests.isEmpty() -> Hint(stringResource(R.string.seerr_requests_empty))
@@ -244,7 +244,7 @@ private fun SeerrRequestRow(r: SeerrRequestView, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.Surface3,
             contentColor = Color.White,
@@ -253,8 +253,8 @@ private fun SeerrRequestRow(r: SeerrRequestView, onClick: () -> Unit) {
         ),
     ) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(r.title, fontSize = 18.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(requestText(r.status), fontSize = 15.sp, color = Palette.Accent)
+            Text(r.title, fontSize = TypeSize.Lead, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(requestText(r.status), fontSize = TypeSize.Body, color = Palette.Accent)
         }
     }
 }

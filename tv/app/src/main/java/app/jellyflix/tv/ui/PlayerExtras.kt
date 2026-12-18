@@ -197,12 +197,12 @@ fun InfoOverlay(plan: PlaybackPlan, player: ExoPlayer, tick: Long, modifier: Mod
     Column(
         modifier = modifier
             .width(620.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xCC000000))
+            .clip(Corners.Card)
+            .background(Palette.ScrimStrong)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        lines.forEach { Text(it, fontSize = 13.sp, color = Color(0xFFE6E6E6)) }
+        lines.forEach { Text(it, fontSize = TypeSize.Small, color = Palette.TextSoft) }
     }
 }
 
@@ -211,7 +211,7 @@ fun InfoOverlay(plan: PlaybackPlan, player: ExoPlayer, tick: Long, modifier: Mod
 fun ChaptersPanel(chapters: List<Chapter>, current: Chapter?, onChoose: (Chapter) -> Unit, onClose: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
+    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -222,7 +222,7 @@ fun ChaptersPanel(chapters: List<Chapter>, current: Chapter?, onChoose: (Chapter
                 .padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.player_chapters), fontSize = 20.sp, color = Color.White)
+            Text(stringResource(R.string.player_chapters), fontSize = TypeSize.Title, color = Color.White)
             chapters.forEachIndexed { i, chapter ->
                 val isCurrent = chapter == current
                 Pill(
@@ -246,7 +246,7 @@ fun chapterName(index: Int, chapter: Chapter): String = chapter.name.ifBlank { s
 fun SleepPanel(current: app.jellyflix.tv.data.SleepTimer?, onChoose: (app.jellyflix.tv.data.SleepTimer?) -> Unit, onClose: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
+    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -257,7 +257,7 @@ fun SleepPanel(current: app.jellyflix.tv.data.SleepTimer?, onChoose: (app.jellyf
                 .padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.player_sleep), fontSize = 20.sp, color = Color.White)
+            Text(stringResource(R.string.player_sleep), fontSize = TypeSize.Title, color = Color.White)
             Pill(
                 text = (if (current == null) "✓ " else "") + stringResource(R.string.sleep_off),
                 onClick = { onChoose(null) },
@@ -280,7 +280,7 @@ fun SleepPanel(current: app.jellyflix.tv.data.SleepTimer?, onChoose: (app.jellyf
                 onClick = { onChoose(app.jellyflix.tv.data.SleepTimer.EpisodeEnd) },
                 selected = atEnd,
             )
-            Text(stringResource(R.string.sleep_note), fontSize = 13.sp, color = Palette.TextDim)
+            Text(stringResource(R.string.sleep_note), fontSize = TypeSize.Small, color = Palette.TextDim)
             Pill(stringResource(R.string.player_close), onClick = onClose, modifier = Modifier.padding(top = 16.dp))
         }
     }

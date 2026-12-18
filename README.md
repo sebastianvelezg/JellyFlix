@@ -51,6 +51,15 @@ a banner that mixes movies and series, rows that follow what you are watching, a
 
 The full list is in the [changelog](CHANGELOG.md).
 
+### 2.3.0
+
+A new look for the TV app, made for the sofa. Nothing to relearn: the same sections and settings, drawn better.
+
+- **A side menu** of icons that opens with the names of the sections (the bar at the top is still a choice in Settings).
+- **Movie and series pages that fill the screen,** with the title's logo, its facts on one line, Play and round buttons that say their name.
+- **Book, audiobook and album pages** with the cover over a blurred copy of itself; **Settings** laid out like the TV's own; a cleaner **player** and **search**.
+- **One button, one focus, one type scale** across the whole app, pages that show their shape while they load, and calmer motion that follows the TV's *Remove animations*.
+
 ### 2.2.0
 
 More from the modules container, a TV that catches up with the web, and a tidier home page.

@@ -154,8 +154,6 @@
     <string name="pick_empty_movies">Il n’y a aucun film à choisir.</string>
     <string name="pick_empty_series">Rien à commencer pour le moment. Toutes les séries choisies sont déjà commencées, ou la bibliothèque est encore en cours d’analyse.</string>
     <string name="hero_more_info">Plus d’infos</string>
-    <string name="hero_kind_movie">Film</string>
-    <string name="hero_kind_series">Séries</string>
     <string name="skip_intro">Passer le générique</string>
     <string name="skip_recap">Passer le résumé</string>
     <string name="skip_preview">Passer l’aperçu</string>
@@ -195,7 +193,6 @@
     <string name="music_popular">Titres populaires</string>
     <string name="music_albums_of">Albums</string>
     <string name="music_songs">%1$d titres</string>
-    <string name="music_now_playing">En cours de lecture</string>
     <string name="music_lyrics">Paroles</string>
     <string name="music_queue">File d’attente</string>
     <string name="music_no_lyrics">Pas de paroles pour ce titre</string>
@@ -234,8 +231,11 @@
     <string name="row_watch_later">À regarder plus tard</string>
     <string name="row_playlists">Vos playlists</string>
     <string name="row_favorites">Vos favoris</string>
-    <string name="playlist_titles">%1$d titres</string>
-    <string name="playlist_title_one">1 titre</string>
+    <plurals name="titles_count">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="other">%1$d titres</item>
+        <item quantity="many">%1$d titres</item>
+    </plurals>
     <string name="playlist_play_all">Tout lire</string>
     <string name="playlist_delete">Supprimer cette liste de lecture</string>
     <string name="playlist_delete_confirm">Supprimer la liste de lecture %1$s ? Les titres qu\'elle contient restent là où ils sont.</string>
@@ -496,8 +496,8 @@
     <string name="appearance_posters_note">Les rangées et grilles suivent : des affiches plus petites tiennent une colonne de plus, plus grandes une de moins.</string>
     <string name="appearance_menu">Boutons du menu</string>
     <string name="appearance_menu_note">Ce qu\'affichent Accueil, Films, TV en direct et les autres boutons du haut. Avec les deux, les noms laissent la place aux icônes quand l\'espace manque.</string>
-    <string name="appearance_top_menu">Menu du haut</string>
-    <string name="appearance_top_menu_note">Activez ou désactivez les sections du haut et déplacez-les. Une section pour laquelle vos bibliothèques n\'ont rien est exclue de toute façon. Accueil reste toujours.</string>
+    <string name="appearance_top_menu">Sections du menu</string>
+    <string name="appearance_top_menu_note">Activez ou désactivez les sections du menu et changez leur ordre. Une section pour laquelle vos bibliothèques n\'ont rien est omise de toute façon. Accueil reste toujours.</string>
     <string name="appearance_restore_menu">Restaurer le menu</string>
     <string name="nav_style_full">Icônes et noms</string>
     <string name="nav_style_icons">Icônes seulement</string>
@@ -788,4 +788,10 @@
     <!-- Finding servers and several servers -->
     <string name="signin_found">Trouvés sur votre réseau</string>
     <string name="profiles_add_server">Ajouter un compte sur un autre serveur</string>
+    <string name="appearance_menu_place">Position du menu</string>
+    <string name="appearance_menu_place_note">Le menu latéral n’affiche que des icônes et s’ouvre avec leurs noms quand vous y allez. La barre en haut est l’ancienne présentation.</string>
+    <string name="menu_place_side">À gauche</string>
+    <string name="menu_place_top">En haut</string>
+    <string name="ends_at">Se termine à %1$s</string>
+    <string name="episodes_title">Épisodes</string>
 </resources>

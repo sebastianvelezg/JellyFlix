@@ -44,6 +44,8 @@ The Docker image serves the build with [nginx](https://nginx.org) (BSD-2-Clause)
 | [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines) | Apache-2.0 |
 | [SLF4J](https://www.slf4j.org) | MIT |
 | [logback-android](https://github.com/tony19/logback-android) | EPL-1.0 or LGPL-2.1 (dual) |
+| [Inter](https://rsms.me/inter/) font, in `tv/app/src/main/res/font/inter.ttf` (from [google/fonts](https://github.com/google/fonts/tree/main/ofl/inter)) | SIL Open Font License 1.1 |
+| [Material Icons](https://github.com/google/material-design-icons) (the action icons in `tv/app/src/main/res/drawable/`) | Apache-2.0 |
 
 ## Artwork
 

@@ -50,12 +50,12 @@ fun DialogHost(vm: AppViewModel) {
             state.scrollToItem((start - 2).coerceAtLeast(0))
             first.requestFocusSoon()
         }
-        Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Palette.ScrimStrong), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.width(600.dp).clip(RoundedCornerShape(20.dp)).background(Palette.Surface2).padding(24.dp),
+                Modifier.width(600.dp).clip(Corners.Panel).background(Palette.Surface2).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(spec.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(spec.title, fontSize = TypeSize.Title, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 LazyColumn(state = state, modifier = Modifier.heightIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(spec.choices.size, key = { it }) { index ->
                         val choice = spec.choices[index]
@@ -80,7 +80,7 @@ private fun DialogRow(choice: DialogChoice, onClick: () -> Unit, modifier: Modif
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (choice.selected) Palette.Accent.copy(alpha = 0.22f) else Palette.Surface3,
             contentColor = Color.White,
@@ -90,8 +90,8 @@ private fun DialogRow(choice: DialogChoice, onClick: () -> Unit, modifier: Modif
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(choice.label, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (choice.selected) Text("✓", fontSize = 17.sp)
+            Text(choice.label, fontSize = TypeSize.Lead, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (choice.selected) Text("✓", fontSize = TypeSize.Lead)
         }
     }
 }

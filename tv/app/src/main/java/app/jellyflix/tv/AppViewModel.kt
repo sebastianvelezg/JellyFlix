@@ -202,7 +202,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Posters.titles = look.cardTitles
     }
 
-    /** Whether the remote is on the top bar: the Music overview then scrolls back to its first card. */
+    /** Whether the remote is on the side menu: the Music overview then scrolls back to its first card, and Back acts on the menu. */
     var topBarFocused by mutableStateOf(false)
 
     /** Whether the Home shows its banner (turned on, and there is something to feature): the top bar's Down goes to its button. */
@@ -246,6 +246,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun choosePosters(size: PosterSize) = updateAppearance { it.copy(posters = size) }
     fun chooseCardTitles(on: Boolean) = updateAppearance { it.copy(cardTitles = on) }
     fun chooseNav(style: NavStyle) = updateAppearance { it.copy(nav = style) }
+    fun chooseMenuPlace(place: app.jellyflix.tv.data.MenuPlace) = updateAppearance { it.copy(place = place) }
     fun updateMenu(change: (MenuLayout) -> MenuLayout) = updateAppearance { it.copy(menu = change(it.menu)) }
     fun updateHome(change: (HomeLayout) -> HomeLayout) = updateAppearance { it.copy(home = change(it.home)) }
 
@@ -1265,7 +1266,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = session ?: return
         val l = libs ?: return
         if (l.movies.isEmpty()) return
-        home.pickMovie = Pick.Loading
+        // "Another one" keeps the current pick (and the remote on its button) until the next arrives.
+        if (home.pickMovie !is Pick.Ready) home.pickMovie = Pick.Loading
         launchSafe {
             home.pickMovie = runCatching { io { repo.randomMovie(s, l.movies) } }.getOrNull()?.let { Pick.Ready(it) } ?: Pick.Empty
         }
@@ -1275,7 +1277,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = session ?: return
         val l = libs ?: return
         if (l.shows.isEmpty()) return
-        home.pickSeries = Pick.Loading
+        // "Another one" keeps the current pick (and the remote on its button) until the next arrives.
+        if (home.pickSeries !is Pick.Ready) home.pickSeries = Pick.Loading
         launchSafe {
             home.pickSeries = runCatching { io { repo.freshSeries(s, l.shows) } }.getOrNull()?.let { Pick.Ready(it) } ?: Pick.Empty
         }
@@ -1381,7 +1384,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = session ?: return
         val l = libs ?: return
         if (l.music.isEmpty()) return
-        musicHome.pick = Pick.Loading
+        // "Another one" keeps the current pick (and the remote on its button) until the next arrives.
+        if (musicHome.pick !is Pick.Ready) musicHome.pick = Pick.Loading
         launchSafe {
             musicHome.pick = runCatching { io { repo.randomAlbums(s, l.music, 1) } }.getOrNull()?.firstOrNull()?.let { Pick.Ready(it) } ?: Pick.Empty
         }

@@ -58,6 +58,8 @@ data class MediaItem(
     /** Trailers kept on the server (they play here) and the YouTube address of one the server only knows by link (only filled in when the full title is loaded). */
     val localTrailers: Int = 0,
     val youtubeTrailer: String? = null,
+    /** The title's name drawn as artwork (transparent), shown in place of the plain title where there is one; an episode has its series'. */
+    val logoUrl: String? = null,
 ) {
     val isPlayable get() = kind == BaseItemKind.MOVIE || kind == BaseItemKind.EPISODE || kind == BaseItemKind.MUSIC_VIDEO || kind == BaseItemKind.TV_CHANNEL
 

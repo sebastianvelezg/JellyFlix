@@ -60,10 +60,11 @@ fun Hero(vm: AppViewModel, items: List<MediaItem>, modifier: Modifier = Modifier
         items = items,
         index = state.heroIndex.coerceIn(0, items.lastIndex),
         onIndex = { state.heroIndex = it },
-        height = 400.dp,
+        height = 420.dp,
         scrollToTop = { state.list.animateScrollToItem(0) },
         takesFirstFocus = true,
         modifier = modifier,
+        faded = !state.list.isAtTop(),
     )
 }
 
@@ -82,7 +83,9 @@ fun HeroBanner(
     scrollToTop: suspend () -> Unit,
     takesFirstFocus: Boolean,
     modifier: Modifier = Modifier,
-    bottomPadding: Dp = 56.dp,
+    bottomPadding: Dp = 44.dp,
+    /** The page has moved past the banner: its words and buttons fade out, so no half of them is left at the top edge. */
+    faded: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val playFocus = vm.contentEntry
@@ -115,75 +118,78 @@ fun HeroBanner(
     }
 
     Box(modifier.fillMaxWidth().height(height)) {
-        Crossfade(targetState = index, label = "hero") { i ->
+        Crossfade(targetState = index, animationSpec = motion(Motion.Slow), label = "hero") { i ->
             val item = items[i]
             Box(Modifier.fillMaxSize()) {
                 AsyncImage(
                     model = item.backdropUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopEnd,
                     modifier = Modifier.fillMaxSize(),
                 )
-                // Left to right so the text reads, bottom to top so the rows below blend in.
+                // Dark where the text sits on the left, clear on the right; a long fade at the bottom into the rows.
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.horizontalGradient(listOf(Color(0xF2000000), Color(0x99000000), Color.Transparent), endX = 1500f),
+                        Brush.horizontalGradient(
+                            0f to Palette.Black.copy(alpha = 0.92f),
+                            0.32f to Palette.Black.copy(alpha = 0.7f),
+                            0.62f to Color.Transparent,
+                        ),
                     ),
                 )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Palette.Black))))
-                // A long title takes two lines: then the label goes and the description gets two lines, so the text never grows up under the top bar.
-                var titleLines by remember(item.id) { mutableStateOf(1) }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Palette.Black)))
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 48.dp, top = ContentTop, bottom = bottomPadding)
-                        .width(560.dp)
+                        // The banner reaches under the menu; its text starts where the rows below start.
+                        .padding(start = ContentStart + 48.dp, top = ContentTop, bottom = bottomPadding)
+                        .width(540.dp)
+                        .fadeOutWhen(faded)
                         .onFocusChanged {
                             focused = it.hasFocus
                             // The banner is always shown whole when the remote is on it (the list would otherwise scroll it away).
                             if (it.hasFocus) scope.launch { delay(16); scrollToTop() }
                         },
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.M),
                 ) {
-                    if (titleLines == 1) Chip(stringResource(if (item.kind == BaseItemKind.SERIES) R.string.hero_kind_series else R.string.hero_kind_movie))
-                    Text(
-                        item.title, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        onTextLayout = { titleLines = it.lineCount },
-                    )
-                    factsLine(item)?.let { Text(it, fontSize = 14.sp, color = Color(0xFFD0D0D0)) }
+                    TitleArt(item, maxWidth = 380.dp, maxHeight = 96.dp)
+                    TitleMeta(item, genres = 2)
                     item.overview?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, fontSize = 14.sp, color = Color(0xFFDDDDDD), maxLines = if (titleLines > 1) 2 else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(it, fontSize = TypeSize.Body, lineHeight = 23.sp, color = Palette.TextSoft, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
-                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Pill(
-                            stringResource(R.string.play),
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(Space.M)) {
+                        IconTextButton(
+                            R.drawable.ic_play,
+                            stringResource(if (item.resumeMs > 0) R.string.resume else R.string.play),
                             onClick = { vm.lastFocused = item.id; vm.play(item) },
-                            accent = true,
+                            primary = true,
                             modifier = Modifier.focusRequester(playFocus).onFocusChanged { if (it.isFocused) vm.lastFocused = item.id },
                         )
-                        Pill(
+                        IconTextButton(
+                            R.drawable.ic_info,
                             stringResource(R.string.hero_more_info),
                             onClick = { vm.lastFocused = item.id; vm.open(item) },
                             modifier = Modifier.onFocusChanged { if (it.isFocused) vm.lastFocused = item.id },
                         )
                     }
-                }
-            }
-        }
-        // Which of the titles is showing.
-        if (items.size > 1) {
-            Row(
-                Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 62.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items.indices.forEach { i ->
-                    Box(
-                        Modifier
-                            .size(width = if (i == index) 22.dp else 8.dp, height = 8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(if (i == index) Palette.Accent else Color(0x66FFFFFF)),
-                    )
+                    // Which of the titles is showing, right under the buttons.
+                    if (items.size > 1) {
+                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(Space.S)) {
+                            // The dot of the title now showing stretches out (and the last one shrinks back) instead of jumping.
+                            items.indices.forEach { dot ->
+                                val width by androidx.compose.animation.core.animateDpAsState(
+                                    if (dot == index) 20.dp else 6.dp, motion(Motion.Slow), label = "heroDot",
+                                )
+                                Box(
+                                    Modifier
+                                        .size(width = width, height = 6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(if (dot == index) Color.White else Color.White.copy(alpha = 0.35f)),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

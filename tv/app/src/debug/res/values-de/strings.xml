@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The development build is named apart from the release app, so the two are told apart on the TV home screen. -->
+<resources>
+    <string name="app_name">Jellyflix Dev</string>
+</resources>

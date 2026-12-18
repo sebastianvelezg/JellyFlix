@@ -24,6 +24,6 @@ class JellyflixApp : Application(), SingletonImageLoader.Factory {
                     .maxSizeBytes(256L * 1024 * 1024)
                     .build()
             }
-            .crossfade(160)
+            .crossfade(app.jellyflix.tv.ui.Motion.Base)
             .build()
 }

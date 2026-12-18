@@ -1,6 +1,8 @@
 package app.jellyflix.tv
 
 import android.os.Bundle
+import app.jellyflix.tv.ui.TypeSize
+import app.jellyflix.tv.ui.Corners
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.jellyflix.tv.ui.Motion.reduced = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         handleLink(intent)
         // The chosen background from the first frame, also behind the window itself.
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Palette.Black.toArgb()))
@@ -197,7 +200,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun BusyIndicator() {
         if (!vm.signedIn || !vm.busy) return
-        Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Palette.Scrim), contentAlignment = Alignment.Center) {
             androidx.compose.material3.CircularProgressIndicator(color = Palette.Accent, strokeWidth = 5.dp, modifier = Modifier.size(56.dp))
         }
     }
@@ -215,9 +218,9 @@ class MainActivity : ComponentActivity() {
             Text(
                 message,
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = TypeSize.Body,
                 modifier = Modifier
-                    .background(Palette.Surface3.copy(alpha = 0.95f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                    .background(Palette.Surface3.copy(alpha = 0.95f), Corners.Card)
                     .padding(horizontal = 22.dp, vertical = 12.dp),
             )
         }
@@ -241,8 +244,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 Text(
                     message + "   ·   " + stringResource(R.string.dismiss),
-                    color = Color(0xFFFFB4B4),
-                    fontSize = 15.sp,
+                    color = Palette.Error,
+                    fontSize = TypeSize.Body,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
             }

@@ -116,14 +116,13 @@ private fun SongCard(music: MusicPlayer, song: Song?, playPause: FocusRequester,
     BoxWithConstraints(modifier, contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
         val cover = (maxHeight - 250.dp).coerceIn(96.dp, if (centered) 220.dp else 170.dp)
         Column(Modifier.then(if (centered) Modifier else Modifier.fillMaxHeight()), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = align) {
-            Box(Modifier.width(cover).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Palette.Surface)) {
+            Box(Modifier.width(cover).aspectRatio(1f).clip(Corners.Card).background(Palette.Surface)) {
                 AsyncImage(model = song?.coverUrl, contentDescription = song?.album, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            Chip(stringResource(R.string.music_now_playing))
-            Text(song?.name.orEmpty(), fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign)
+            Text(song?.name.orEmpty(), fontSize = TypeSize.Headline, letterSpacing = TightTracking, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign)
             Text(
                 listOfNotNull(song?.artist, song?.album?.takeIf { it.isNotBlank() }).joinToString(" · "),
-                fontSize = 15.sp,
+                fontSize = TypeSize.Body,
                 color = Palette.TextDim,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -140,12 +139,12 @@ private fun SongCard(music: MusicPlayer, song: Song?, playPause: FocusRequester,
 @Composable
 private fun Timeline(music: MusicPlayer, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(formatTime(music.positionMs), fontSize = 13.sp, color = Color.White)
+        Text(formatTime(music.positionMs), fontSize = TypeSize.Small, color = Color.White)
         Box(Modifier.weight(1f).height(5.dp).background(Color(0x55FFFFFF))) {
             val fraction = if (music.durationMs > 0) (music.positionMs.toFloat() / music.durationMs).coerceIn(0f, 1f) else 0f
             Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Palette.Accent))
         }
-        Text(formatTime(music.durationMs), fontSize = 13.sp, color = Color.White)
+        Text(formatTime(music.durationMs), fontSize = TypeSize.Small, color = Color.White)
     }
 }
 
@@ -173,11 +172,11 @@ private fun Footer(vm: AppViewModel, music: MusicPlayer, song: Song?, panel: Now
                     model = song?.coverUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(Palette.Surface),
+                    modifier = Modifier.size(48.dp).clip(Corners.Small).background(Palette.Surface),
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(song?.name.orEmpty(), fontSize = 16.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(song?.artist.orEmpty(), fontSize = 13.sp, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song?.name.orEmpty(), fontSize = TypeSize.Body, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song?.artist.orEmpty(), fontSize = TypeSize.Small, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Transport(music, playPause)
             } else {
@@ -220,14 +219,14 @@ private fun QueueList(music: MusicPlayer, modifier: Modifier = Modifier) {
     var lifted by remember { mutableStateOf<Int?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.music_up_next), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(stringResource(R.string.music_up_next), fontSize = TypeSize.Lead, fontWeight = FontWeight.SemiBold, color = Color.White)
             Pill(
                 stringResource(if (reorder) R.string.music_reorder_done else R.string.music_reorder),
                 onClick = { reorder = !reorder; lifted = null },
                 selected = reorder,
             )
         }
-        if (reorder) Text(stringResource(R.string.music_reorder_hint), fontSize = 13.sp, color = Palette.TextDim)
+        if (reorder) Text(stringResource(R.string.music_reorder_hint), fontSize = TypeSize.Small, color = Palette.TextDim)
         val listState = rememberLazyListState()
         // Follow the song that is playing, except while a song is being carried (its place changes under the remote).
         LaunchedEffect(music.index, lifted == null) { if (lifted == null) listState.animateScrollToItem(music.index.coerceAtLeast(0)) }
@@ -284,7 +283,7 @@ private fun LyricsFace(vm: AppViewModel, music: MusicPlayer, song: Song?, lyrics
         )
         if (shown?.synced == false && song != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
-                Text(stringResource(findNote ?: R.string.music_not_timed), fontSize = 13.sp, lineHeight = 18.sp, color = Palette.TextDim, modifier = Modifier.weight(1f, fill = false))
+                Text(stringResource(findNote ?: R.string.music_not_timed), fontSize = TypeSize.Small, lineHeight = 20.sp, color = Palette.TextDim, modifier = Modifier.weight(1f, fill = false))
                 Pill(
                     stringResource(if (finding) R.string.music_finding_timed else R.string.music_find_timed),
                     onClick = {
@@ -317,7 +316,7 @@ private fun LyricsPanel(lyrics: Lyrics?, positionMs: Long, onSeek: (Long) -> Uni
     val state = rememberLazyListState()
     if (lyrics == null) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.loading), fontSize = 18.sp, color = Palette.TextDim)
+            Text(stringResource(R.string.loading), fontSize = TypeSize.Lead, color = Palette.TextDim)
         }
         return
     }
@@ -332,7 +331,7 @@ private fun LyricsPanel(lyrics: Lyrics?, positionMs: Long, onSeek: (Long) -> Uni
     }
     BoxWithConstraints(
         modifier
-            .then(if (focused) Modifier.border(2.dp, Palette.Accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp)) else Modifier)
+            .then(if (focused) Modifier.border(2.dp, Palette.Accent.copy(alpha = 0.6f), Corners.Card) else Modifier)
             .onFocusChanged {
                 focused = it.isFocused
                 if (!it.isFocused) cursor = null
@@ -381,15 +380,15 @@ private fun LyricsPanel(lyrics: Lyrics?, positionMs: Long, onSeek: (Long) -> Uni
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (chosen) Color(0x33FFFFFF) else Color.Transparent)
+                                .clip(Corners.Card)
+                                .background(if (chosen) Palette.Line else Color.Transparent)
                                 .padding(horizontal = 24.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 line.text.ifBlank { "♪" },
-                                fontSize = if (now) 36.sp else 26.sp,
-                                lineHeight = if (now) 44.sp else 32.sp,
+                                fontSize = if (now) TypeSize.Display else TypeSize.Headline,
+                                lineHeight = if (now) 42.sp else 34.sp,
                                 fontWeight = if (now) FontWeight.Bold else FontWeight.Normal,
                                 color = if (now || chosen) Color.White else Palette.TextDim,
                                 textAlign = TextAlign.Center,
@@ -398,9 +397,9 @@ private fun LyricsPanel(lyrics: Lyrics?, positionMs: Long, onSeek: (Long) -> Uni
                     } else {
                         Text(
                             line.text.ifBlank { " " },
-                            fontSize = 24.sp,
-                            lineHeight = 32.sp,
-                            color = if (focused) Color.White else Color(0xFFD0D0D0),
+                            fontSize = TypeSize.Title,
+                            lineHeight = 30.sp,
+                            color = if (focused) Color.White else Palette.TextSoft,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -410,7 +409,7 @@ private fun LyricsPanel(lyrics: Lyrics?, positionMs: Long, onSeek: (Long) -> Uni
             // A line of its own under the words, so it never covers one.
             Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
                 if (focused && lyrics.synced && cursor == null) {
-                    Text(stringResource(R.string.music_lyrics_hint), fontSize = 13.sp, color = Palette.TextDim)
+                    Text(stringResource(R.string.music_lyrics_hint), fontSize = TypeSize.Small, color = Palette.TextDim)
                 }
             }
         }
@@ -428,7 +427,7 @@ fun NowPlayingBar(vm: AppViewModel, modifier: Modifier = Modifier) {
     Surface(
         onClick = { vm.openNowPlaying() },
         modifier = modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 10.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.Surface2.copy(alpha = 0.95f),
             contentColor = Color.White,
@@ -442,15 +441,15 @@ fun NowPlayingBar(vm: AppViewModel, modifier: Modifier = Modifier) {
                 model = song.coverUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(Palette.Surface),
+                modifier = Modifier.size(44.dp).clip(Corners.Small).background(Palette.Surface),
             )
             Column(Modifier.weight(1f)) {
-                Text(song.name, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White)
-                Text(song.artist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.TextDim)
+                Text(song.name, fontSize = TypeSize.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White)
+                Text(song.artist, fontSize = TypeSize.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.TextDim)
             }
             Text(
                 "${formatTime(music.positionMs)} / ${formatTime(music.durationMs)}",
-                fontSize = 12.sp,
+                fontSize = TypeSize.Tiny,
                 color = Palette.TextDim,
             )
             if (hasLyrics) Pill(stringResource(R.string.music_lyrics), onClick = { vm.openNowPlaying(NowPlayingPanel.Lyrics) })

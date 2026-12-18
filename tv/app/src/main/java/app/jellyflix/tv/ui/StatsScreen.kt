@@ -56,17 +56,17 @@ fun StatsScreen(vm: AppViewModel, state: StatsState) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Pill(stringResource(R.string.stats_back), onClick = { vm.back() }, modifier = Modifier.focusRequester(back))
-            Text(stringResource(R.string.stats_title), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.stats_title), fontSize = TypeSize.Display, letterSpacing = TightTracking, fontWeight = FontWeight.Bold, color = Color.White)
         }
         val result = state.stats
         when {
-            state.failed -> Text(stringResource(R.string.stats_failed), color = Palette.TextDim, fontSize = 16.sp)
-            result == null -> Text(stringResource(R.string.loading), color = Palette.TextDim, fontSize = 16.sp)
-            result.stats.isEmpty -> Text(stringResource(R.string.stats_empty), color = Palette.TextDim, fontSize = 16.sp)
+            state.failed -> Text(stringResource(R.string.stats_failed), color = Palette.TextDim, fontSize = TypeSize.Body)
+            result == null -> Text(stringResource(R.string.loading), color = Palette.TextDim, fontSize = TypeSize.Body)
+            result.stats.isEmpty -> Text(stringResource(R.string.stats_empty), color = Palette.TextDim, fontSize = TypeSize.Body)
             else -> StatsBody(vm, result)
         }
         state.history?.let { RecordedCard(it) }
-        Text(stringResource(R.string.stats_note), color = Palette.TextDim, fontSize = 13.sp)
+        Text(stringResource(R.string.stats_note), color = Palette.TextDim, fontSize = TypeSize.Small)
     }
 }
 
@@ -75,25 +75,25 @@ private fun StatsBody(vm: AppViewModel, result: WatchedStats) {
     val stats = result.stats
     Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
         Column(Modifier.width(330.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.stats_hours, stats.hours), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.stats_hours, stats.hours), fontSize = TypeSize.Headline, letterSpacing = TightTracking, fontWeight = FontWeight.Bold, color = Color.White)
             Text(
                 if (stats.movies == 1) stringResource(R.string.stats_movie_one) else stringResource(R.string.stats_movies, stats.movies),
-                fontSize = 18.sp,
-                color = Color(0xFFDDDDDD),
+                fontSize = TypeSize.Lead,
+                color = Palette.TextSoft,
             )
             Text(
                 if (stats.episodes == 1) stringResource(R.string.stats_episode_one) else stringResource(R.string.stats_episodes, stats.episodes),
-                fontSize = 18.sp,
-                color = Color(0xFFDDDDDD),
+                fontSize = TypeSize.Lead,
+                color = Palette.TextSoft,
             )
             if (stats.topGenres.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.stats_genres), Modifier.padding(top = 14.dp, bottom = 4.dp), inset = false)
                 val most = stats.topGenres.maxOf { it.count }
                 stats.topGenres.forEach { genre ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(genre.name, fontSize = 15.sp, color = Color.White, maxLines = 1, modifier = Modifier.width(110.dp))
-                        Box(Modifier.width(150.dp * genre.count / most).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Palette.Accent))
-                        Text("${genre.count}", fontSize = 13.sp, color = Palette.TextDim)
+                        Text(genre.name, fontSize = TypeSize.Body, color = Color.White, maxLines = 1, modifier = Modifier.width(110.dp))
+                        Box(Modifier.width(150.dp * genre.count / most).height(10.dp).clip(Corners.Small).background(Palette.Accent))
+                        Text("${genre.count}", fontSize = TypeSize.Small, color = Palette.TextDim)
                     }
                 }
             }
@@ -104,7 +104,7 @@ private fun StatsBody(vm: AppViewModel, result: WatchedStats) {
             Row(Modifier.height(130.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
                 stats.months.forEach { month ->
                     Column(Modifier.width(30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                        if (month.count > 0) Text("${month.count}", fontSize = 11.sp, color = Palette.TextDim)
+                        if (month.count > 0) Text("${month.count}", fontSize = TypeSize.Tiny, color = Palette.TextDim)
                         Box(
                             Modifier
                                 .width(22.dp)
@@ -112,7 +112,7 @@ private fun StatsBody(vm: AppViewModel, result: WatchedStats) {
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(if (month.count == busiest) Palette.Accent else Palette.Accent.copy(alpha = 0.45f)),
                         )
-                        Text(monthName(month.key), fontSize = 11.sp, color = Palette.TextDim, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                        Text(monthName(month.key), fontSize = TypeSize.Tiny, color = Palette.TextDim, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
@@ -124,7 +124,7 @@ private fun StatsBody(vm: AppViewModel, result: WatchedStats) {
             }
         }
     }
-    if (result.capped) Text(stringResource(R.string.stats_capped, stats.movies + stats.episodes), color = Palette.TextDim, fontSize = 13.sp)
+    if (result.capped) Text(stringResource(R.string.stats_capped, stats.movies + stats.episodes), color = Palette.TextDim, fontSize = TypeSize.Small)
 }
 
 /** "45 min" below an hour, "3.5 h" above. */
@@ -142,7 +142,7 @@ private fun RecordedCard(history: PlayHistory) {
     androidx.tv.material3.Surface(
         onClick = {},
         modifier = Modifier.fillMaxWidth(),
-        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(Corners.Card),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = Palette.Surface2,
             contentColor = Color.White,
@@ -154,22 +154,22 @@ private fun RecordedCard(history: PlayHistory) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionTitle(stringResource(R.string.stats_rec_title), inset = false)
             if (history.isEmpty) {
-                Text(stringResource(R.string.stats_rec_empty), fontSize = 15.sp, color = Palette.TextDim)
+                Text(stringResource(R.string.stats_rec_empty), fontSize = TypeSize.Body, color = Palette.TextDim)
                 return@Column
             }
             history.since?.let { day ->
                 val shown = runCatching { java.time.LocalDate.parse(day).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)) }.getOrDefault(day)
-                Text(stringResource(R.string.stats_rec_since, shown), fontSize = 13.sp, color = Palette.TextDim)
+                Text(stringResource(R.string.stats_rec_since, shown), fontSize = TypeSize.Small, color = Palette.TextDim)
             }
             Text(
                 stringResource(R.string.stats_rec_figures, playedText(history.seconds), history.plays, history.directPercent),
-                fontSize = 20.sp,
+                fontSize = TypeSize.Title,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.stats_rec_when), fontSize = 15.sp, color = Palette.TextDim)
+                    Text(stringResource(R.string.stats_rec_when), fontSize = TypeSize.Body, color = Palette.TextDim)
                     val peak = history.hours.maxOrNull()?.coerceAtLeast(1L) ?: 1L
                     Row(Modifier.height(78.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
                         history.hours.forEachIndexed { hour, seconds ->
@@ -181,17 +181,17 @@ private fun RecordedCard(history: PlayHistory) {
                                         .clip(RoundedCornerShape(3.dp))
                                         .background(Palette.Accent.copy(alpha = if (seconds > 0) 1f else 0.25f)),
                                 )
-                                Text(if (hour % 6 == 0) "%02d".format(hour) else "", fontSize = 9.sp, color = Palette.TextDim, maxLines = 1, modifier = Modifier.height(14.dp))
+                                Text(if (hour % 6 == 0) "%02d".format(hour) else "", fontSize = TypeSize.Tiny, color = Palette.TextDim, maxLines = 1, modifier = Modifier.height(14.dp))
                             }
                         }
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.stats_rec_devices), fontSize = 15.sp, color = Palette.TextDim)
+                    Text(stringResource(R.string.stats_rec_devices), fontSize = TypeSize.Body, color = Palette.TextDim)
                     history.devices.take(4).forEach { device ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(device.name.ifEmpty { device.client }, fontSize = 15.sp, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
-                            Text(playedText(device.seconds), fontSize = 14.sp, color = Palette.TextDim)
+                            Text(device.name.ifEmpty { device.client }, fontSize = TypeSize.Body, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(playedText(device.seconds), fontSize = TypeSize.Small, color = Palette.TextDim)
                         }
                     }
                 }

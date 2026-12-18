@@ -30,6 +30,8 @@ object AppearanceBackup {
         appearance.put("theme", JSONObject().put("canvas", look.theme.canvas).put("accent", look.theme.accent))
         appearance.put("posterSize", look.posters.name.lowercase())
         appearance.put("nav", look.nav.id)
+        // Only the TV has a side menu; the web client leaves the key alone.
+        appearance.put("tvMenuPlace", look.place.id)
         appearance.put(
             "menu",
             JSONObject()
@@ -69,6 +71,7 @@ object AppearanceBackup {
                 pinned = strings(home?.optJSONArray("pinned")),
             ),
             nav = NavStyle.of(appearance.optString("nav")),
+            place = app.jellyflix.tv.data.MenuPlace.of(appearance.optString("tvMenuPlace")),
             menu = appearance.optJSONObject("menu").let { MenuLayout.sanitized(strings(it?.optJSONArray("order")), strings(it?.optJSONArray("hidden"))) },
         )
     }

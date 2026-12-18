@@ -31,14 +31,6 @@ import app.jellyflix.tv.data.SortOption
 /** The height of the banner at the top of Movies, Series and Anime (music videos have none). */
 private val SectionBannerHeight = 380.dp
 
-/** Draws a child [by] wider than the cell on each side, so a banner can reach the edges of a grid that has side padding. */
-private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
-    val extra = by.roundToPx()
-    val wide = constraints.maxWidth + extra * 2
-    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
-}
-
 /** [Hint] has side padding of its own; inside the padded grid it would be indented twice. */
 private fun Modifier.offsetBack() = layout { measurable, constraints ->
     val back = 48.dp.roundToPx()
@@ -67,9 +59,9 @@ fun LibraryScreen(vm: AppViewModel, lib: LibraryState) {
         columns = GridCells.Fixed(Posters.columns(if (wide) 4 else 6)),
         state = lib.grid,
         // Under the top bar, unless the banner takes its place there.
-        contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = if (hasBanner) 0.dp else ContentTop, bottom = 40.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = if (hasBanner) 0.dp else ContentTop, bottom = Space.XXXL),
+        horizontalArrangement = Arrangement.spacedBy(Space.L),
+        verticalArrangement = Arrangement.spacedBy(Space.XL),
         modifier = Modifier.fillMaxSize(),
     ) {
         if (hasBanner) item(key = "banner", span = { GridItemSpan(maxLineSpan) }) {
@@ -81,37 +73,35 @@ fun LibraryScreen(vm: AppViewModel, lib: LibraryState) {
                 height = SectionBannerHeight,
                 scrollToTop = { lib.grid.animateScrollToItem(0) },
                 takesFirstFocus = false,
-                modifier = Modifier.bleed(48.dp),
-                bottomPadding = 40.dp,
+                modifier = Modifier.bleedUnderMenu(48.dp),
+                bottomPadding = 32.dp,
+                faded = !lib.grid.isAtTop(),
             )
         }
         item(key = "sort", span = { GridItemSpan(maxLineSpan) }) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = if (hasBanner) 4.dp else 0.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = if (hasBanner) 4.dp else 0.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.S),
             ) {
                 options.forEach { option ->
-                    Pill(
+                    ChoiceTab(
                         stringResource(option.label),
-                        onClick = { vm.sortBy(lib, option) },
                         selected = lib.sort == option,
+                        onClick = { vm.sortBy(lib, option) },
                         // With a banner, the top bar's Down goes to its Play button; the sort choices take it only when there is none.
                         modifier = if (!hasBanner && lib.sort == option) Modifier.focusRequester(vm.contentEntry) else Modifier,
                     )
                 }
-                Pill(
+                ChoiceTab(
                     if (lib.filters.isActive) stringResource(R.string.filters_button_count, lib.filters.count) else stringResource(R.string.filters_button),
-                    onClick = { vm.openFilters(lib) },
                     selected = lib.filters.isActive,
+                    onClick = { vm.openFilters(lib) },
+                    modifier = Modifier.padding(start = 10.dp),
                 )
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 if (lib.total > 0) {
-                    Text(
-                        titlesLabel(lib.total),
-                        color = Palette.TextDim,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
+                    Text(titlesLabel(lib.total), color = Palette.TextDim, fontSize = TypeSize.Small)
                 }
             }
         }
@@ -121,7 +111,7 @@ fun LibraryScreen(vm: AppViewModel, lib: LibraryState) {
             }
         }
         when {
-            !lib.loaded && lib.loading -> item(key = "hint", span = { GridItemSpan(maxLineSpan) }) { Hint(stringResource(R.string.loading), Modifier.offsetBack()) }
+            !lib.loaded && lib.loading -> items(12, key = { "skeleton-$it" }) { GridCellSkeleton(landscape = wide) }
             lib.loaded && lib.items.isEmpty() -> item(key = "hint", span = { GridItemSpan(maxLineSpan) }) {
                 Hint(stringResource(if (lib.filters.isActive) R.string.filters_no_match else R.string.library_empty), Modifier.offsetBack())
             }

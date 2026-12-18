@@ -113,6 +113,7 @@ object HomeCache {
         .put("poster", m.posterUrl ?: JSONObject.NULL)
         .put("landscape", m.landscapeUrl ?: JSONObject.NULL)
         .put("backdrop", m.backdropUrl ?: JSONObject.NULL)
+        .put("logo", m.logoUrl ?: JSONObject.NULL)
         .put("overview", m.overview ?: JSONObject.NULL)
         .put("year", m.year ?: JSONObject.NULL)
         .put("runtime", m.runtimeMinutes ?: JSONObject.NULL)
@@ -145,6 +146,8 @@ object HomeCache {
         posterUrl = j.text("poster"),
         landscapeUrl = j.text("landscape"),
         backdropUrl = j.text("backdrop"),
+        // Saved by an older version without it.
+        logoUrl = if (j.has("logo")) j.text("logo") else null,
         overview = j.text("overview"),
         year = j.number("year"),
         runtimeMinutes = j.number("runtime"),

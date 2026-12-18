@@ -312,6 +312,18 @@ data class HomeLayout(
     }
 }
 
+// ---- Where the menu is ----------------------------------------------------------------------------------------------------
+
+/** Where the sections menu sits: down the left side (it opens over the page when the remote moves onto it), or as a bar at the top. */
+enum class MenuPlace(val id: String, @StringRes val label: Int) {
+    Side("side", R.string.menu_place_side),
+    Top("top", R.string.menu_place_top);
+
+    companion object {
+        fun of(id: String?): MenuPlace = entries.firstOrNull { it.id == id } ?: Side
+    }
+}
+
 // ---- Top bar buttons ------------------------------------------------------------------------------------------------------
 
 /** What the buttons of the top bar show. [id] is the web client's word for it, so a look saved on one can be loaded on the other. */
@@ -408,6 +420,7 @@ data class Appearance(
     val posters: PosterSize = PosterSize.Comfortable,
     val home: HomeLayout = HomeLayout(),
     val nav: NavStyle = NavStyle.Full,
+    val place: MenuPlace = MenuPlace.Side,
     val menu: MenuLayout = MenuLayout(),
     /** The title (and the line under it) beneath each poster. Off leaves the pictures alone. */
     val cardTitles: Boolean = true,
@@ -423,6 +436,7 @@ data class Appearance(
         "mergeContinue" to home.mergeContinue.toString(),
         "pinned" to home.pinned.joinToString(","),
         "nav" to nav.id,
+        "place" to place.id,
         "menu" to menu.order.joinToString(",") { it.id },
         "menuHidden" to menu.hidden.joinToString(",") { it.id },
         "cardTitles" to cardTitles.toString(),
@@ -436,6 +450,7 @@ data class Appearance(
                 posters = PosterSize.entries.firstOrNull { it.name == read("posters") } ?: PosterSize.Comfortable,
                 home = HomeLayout.sanitized(read("banner")?.let { it == "true" }, list("rows"), list("hidden"), read("mergeContinue") == "true", list("pinned")),
                 nav = NavStyle.of(read("nav")),
+                place = MenuPlace.of(read("place")),
                 menu = MenuLayout.sanitized(list("menu"), list("menuHidden")),
                 cardTitles = read("cardTitles") != "false",
             )

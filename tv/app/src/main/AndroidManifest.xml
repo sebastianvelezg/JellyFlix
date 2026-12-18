@@ -53,7 +53,7 @@
              it only opens files this app wrote, by a name of 40 hex digits, and only for reading. -->
         <provider
             android:name=".WatchNextArt"
-            android:authorities="app.jellyflix.tv.art"
+            android:authorities="${applicationId}.art"
             android:exported="true" />
     </application>
 
