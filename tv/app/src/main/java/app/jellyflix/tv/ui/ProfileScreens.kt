@@ -104,7 +104,7 @@ private fun ProfileChooser(vm: AppViewModel) {
     LaunchedEffect(removing) { if (removing != null) confirm.requestFocusSoon() else first.requestFocusSoon() }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.profiles_title), fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(stringResource(R.string.profiles_title), fontSize = TypeSize.Display, letterSpacing = TightTracking, fontWeight = FontWeight.SemiBold, color = Color.White)
         Spacer(Modifier.height(36.dp))
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
@@ -130,16 +130,16 @@ private fun ProfileChooser(vm: AppViewModel) {
         if (target == null) {
             Text(
                 stringResource(if (vm.profiles.canAdd) R.string.profiles_hint else R.string.profiles_full, MAX_PROFILES),
-                fontSize = 14.sp,
+                fontSize = TypeSize.Small,
                 color = Palette.TextDim,
                 textAlign = TextAlign.Center,
             )
         } else {
-            Text(stringResource(R.string.profiles_remove_title, target.name), fontSize = 18.sp, color = Color.White)
+            Text(stringResource(R.string.profiles_remove_title, target.name), fontSize = TypeSize.Lead, color = Color.White)
             Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(R.string.profiles_remove_note),
-                fontSize = 14.sp,
+                fontSize = TypeSize.Small,
                 color = Palette.TextDim,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(560.dp),
@@ -178,7 +178,7 @@ private fun ProfileTile(profile: Profile, serverNote: String?, onOpen: () -> Uni
         onClick = onOpen,
         onLongClick = onHold,
         modifier = modifier.width(150.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Panel),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             focusedContainerColor = Palette.Surface3,
@@ -190,10 +190,10 @@ private fun ProfileTile(profile: Profile, serverNote: String?, onOpen: () -> Uni
         Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Avatar(profile, size = 112)
             Spacer(Modifier.height(10.dp))
-            Text(profile.name, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(profile.name, fontSize = TypeSize.Lead, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Text(
                 note.orEmpty(),
-                fontSize = 12.sp,
+                fontSize = TypeSize.Tiny,
                 color = if (profile.needsSignIn) Palette.Accent else Palette.TextDim,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -210,7 +210,7 @@ private fun AddTile(label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.width(150.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Panel),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
             focusedContainerColor = Palette.Surface3,
@@ -224,10 +224,10 @@ private fun AddTile(label: String, onClick: () -> Unit) {
                 Modifier.size(112.dp).border(2.dp, Palette.TextDim, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("+", fontSize = 44.sp, color = Palette.TextDim)
+                Text("+", fontSize = TypeSize.Big, letterSpacing = TightTracking, color = Palette.TextDim)
             }
             Spacer(Modifier.height(10.dp))
-            Text(label, fontSize = 18.sp, maxLines = 2, textAlign = TextAlign.Center)
+            Text(label, fontSize = TypeSize.Lead, maxLines = 2, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -419,9 +419,9 @@ private fun PinScreen(
     }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(title, fontSize = TypeSize.Headline, letterSpacing = TightTracking, fontWeight = FontWeight.SemiBold, color = Color.White)
         Spacer(Modifier.height(6.dp))
-        Text(subtitle, fontSize = 16.sp, color = Palette.TextDim, textAlign = TextAlign.Center)
+        Text(subtitle, fontSize = TypeSize.Body, color = Palette.TextDim, textAlign = TextAlign.Center)
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.height(22.dp)) {
             for (i in 0 until PIN_MAX_DIGITS) {
@@ -434,7 +434,7 @@ private fun PinScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(error.orEmpty(), fontSize = 15.sp, color = Color(0xFFFF6B6B), textAlign = TextAlign.Center, modifier = Modifier.height(22.dp))
+        Text(error.orEmpty(), fontSize = TypeSize.Body, color = Color(0xFFFF6B6B), textAlign = TextAlign.Center, modifier = Modifier.height(22.dp))
         Spacer(Modifier.height(8.dp))
 
         val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "OK"))
@@ -466,7 +466,7 @@ private fun PinScreen(
         }
         if (note != null) {
             Spacer(Modifier.height(16.dp))
-            Text(note, fontSize = 13.sp, color = Palette.TextDim, textAlign = TextAlign.Center, modifier = Modifier.width(520.dp))
+            Text(note, fontSize = TypeSize.Small, color = Palette.TextDim, textAlign = TextAlign.Center, modifier = Modifier.width(520.dp))
         }
         if (onCancel != null) {
             Spacer(Modifier.height(16.dp))
@@ -481,7 +481,7 @@ private fun PadKey(label: String, description: String, modifier: Modifier, accen
     Surface(
         onClick = onClick,
         modifier = modifier.size(width = 84.dp, height = 56.dp).semantics { contentDescription = description },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (accent) Palette.Accent else Palette.Surface3,
             contentColor = if (accent) Palette.AccentInk else Color.White,
@@ -491,7 +491,7 @@ private fun PadKey(label: String, description: String, modifier: Modifier, accen
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+            Text(label, fontSize = TypeSize.Title, fontWeight = FontWeight.Medium)
         }
     }
 }

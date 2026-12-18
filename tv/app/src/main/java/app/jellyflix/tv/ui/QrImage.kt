@@ -38,7 +38,7 @@ fun QrImage(text: String, description: String, size: Dp = 280.dp, modifier: Modi
     Canvas(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(Corners.Card)
             .background(Color.White)
             .padding(size / 14)
             .semantics { contentDescription = description },

@@ -19,7 +19,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.tv.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -55,32 +70,54 @@ fun SearchScreen(vm: AppViewModel) {
         val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
         if (result.resultCode == Activity.RESULT_OK && heard.isNotEmpty()) vm.search(heard)
     }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = vm.query,
-            onValueChange = vm::search,
-            label = { androidx.compose.material3.Text(stringResource(R.string.search_hint)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            // The keyboard's Search key closes it (it covers half of the results) and moves on to the results.
-            keyboardActions = KeyboardActions(onSearch = {
-                keyboard?.hide()
-                focusManager.moveFocus(FocusDirection.Down)
-            }),
-            modifier = Modifier.weight(1f).focusRequester(vm.contentEntry)
-                // Down on the remote goes to the results even while the text field is active (it would otherwise keep the key).
-                .onPreviewKeyEvent { event ->
-                    if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) {
-                        keyboard?.hide()
-                        focusManager.moveFocus(FocusDirection.Down)
-                    } else {
-                        false
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.L)) {
+        // The box: a quiet field with the search mark in front and, on a TV that can listen, the microphone inside it on the right.
+        var editing by remember { mutableStateOf(false) }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 48.dp)
+                .height(64.dp)
+                .clip(Corners.Panel)
+                .background(if (editing) Palette.Surface4 else Palette.Surface3)
+                .border(2.dp, if (editing) Color.White else Color.Transparent, Corners.Panel)
+                .padding(start = 22.dp, end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.L),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_nav_search), contentDescription = null, tint = Palette.TextSoft, modifier = Modifier.size(24.dp))
+            BasicTextField(
+                value = vm.query,
+                onValueChange = vm::search,
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = TypeSize.Lead),
+                cursorBrush = SolidColor(Palette.Accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                // The keyboard's Search key closes it (it covers half of the results) and moves on to the results.
+                keyboardActions = KeyboardActions(onSearch = {
+                    keyboard?.hide()
+                    focusManager.moveFocus(FocusDirection.Down)
+                }),
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (vm.query.isEmpty()) Text(stringResource(R.string.search_hint), fontSize = TypeSize.Lead, color = Palette.TextDim, maxLines = 1)
+                        field()
                     }
                 },
-        )
-        // Say the search: the TV's own speech recognizer listens and the words are typed into the box. Not shown on a TV without one.
-        if (voiceAvailable) Pill(stringResource(R.string.search_voice), onClick = { voice.launch(voiceIntent) })
+                modifier = Modifier.weight(1f).focusRequester(vm.contentEntry)
+                    .onFocusChanged { editing = it.isFocused }
+                    // Down on the remote goes to the results even while the text field is active (it would otherwise keep the key).
+                    .onPreviewKeyEvent { event ->
+                        if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) {
+                            keyboard?.hide()
+                            focusManager.moveFocus(FocusDirection.Down)
+                        } else {
+                            false
+                        }
+                    },
+            )
+            // Say the search: the TV's own speech recognizer listens and the words are typed into the box. Not shown on a TV without one.
+            if (voiceAvailable) TvIconButton(R.drawable.ic_mic, stringResource(R.string.search_voice), onClick = { voice.launch(voiceIntent) }, size = ButtonSize.Medium)
         }
         val results = vm.results
         val (albums, artists) = vm.musicResults
@@ -89,36 +126,36 @@ fun SearchScreen(vm: AppViewModel) {
         val collections = results?.filter { it.kind == BaseItemKind.BOX_SET }.orEmpty()
         val videos = results?.filter { it.kind == BaseItemKind.MUSIC_VIDEO }.orEmpty()
         when {
-            results == null -> Hint(stringResource(R.string.search_prompt))
+            results == null -> EmptySearch(stringResource(R.string.search_prompt))
             titles.isEmpty() && collections.isEmpty() && videos.isEmpty() && books.isEmpty() && albums.isEmpty() && artists.isEmpty() ->
                 Hint(stringResource(R.string.search_none, vm.query.trim()))
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 48.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
+                contentPadding = PaddingValues(bottom = Space.XXXL),
+                verticalArrangement = Arrangement.spacedBy(Space.XL),
             ) {
                 if (titles.isNotEmpty()) item {
-                    Section(stringResource(R.string.search_titles)) {
+                    Section(stringResource(R.string.search_titles), titles.size) {
                         items(titles.size, key = { titles[it].id }) { i -> MediaCard(titles[i], landscape = false, onClick = { vm.open(titles[i]) }) }
                     }
                 }
                 if (collections.isNotEmpty()) item {
-                    Section(stringResource(R.string.search_collections)) {
+                    Section(stringResource(R.string.search_collections), collections.size) {
                         items(collections.size, key = { collections[it].id }) { i -> MediaCard(collections[i], landscape = false, onClick = { vm.open(collections[i]) }) }
                     }
                 }
                 if (videos.isNotEmpty()) item {
-                    Section(stringResource(R.string.search_music_videos)) {
+                    Section(stringResource(R.string.search_music_videos), videos.size) {
                         items(videos.size, key = { videos[it].id }) { i -> MediaCard(videos[i], landscape = true, onClick = { vm.open(videos[i]) }) }
                     }
                 }
                 if (books.isNotEmpty()) item {
-                    Section(stringResource(R.string.search_books)) {
+                    Section(stringResource(R.string.search_books), books.size) {
                         items(books.size, key = { books[it].id }) { i -> MediaCard(books[i], landscape = false, onClick = { vm.open(books[i]) }) }
                     }
                 }
                 if (albums.isNotEmpty()) item {
-                    Section(stringResource(R.string.search_albums)) {
+                    Section(stringResource(R.string.search_albums), albums.size) {
                         items(albums.size, key = { albums[it].id }) { i ->
                             val a = albums[i]
                             CoverCard(a.id, a.name, a.artist, a.coverUrl, onClick = { vm.openAlbum(a) })
@@ -126,7 +163,7 @@ fun SearchScreen(vm: AppViewModel) {
                     }
                 }
                 if (artists.isNotEmpty()) item {
-                    Section(stringResource(R.string.search_artists)) {
+                    Section(stringResource(R.string.search_artists), artists.size) {
                         items(artists.size, key = { artists[it].id }) { i ->
                             val a = artists[i]
                             CoverCard(a.id, a.name, null, a.imageUrl, onClick = { vm.openArtist(a) }, round = true)
@@ -139,9 +176,26 @@ fun SearchScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun Section(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle(title)
-        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), content = content)
+private fun Section(title: String, count: Int, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.M)) {
+        // The title and, quieter after it, how many were found.
+        Row(Modifier.padding(horizontal = 48.dp), verticalAlignment = Alignment.Bottom) {
+            SectionTitle(title, inset = false)
+            Text(" · $count", fontSize = TypeSize.Title, color = Palette.TextDim)
+        }
+        SidewaysRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.L), content = content)
+    }
+}
+
+/** Before anything is typed: the search mark and one line, in the middle of where the results will be. */
+@Composable
+private fun EmptySearch(text: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 96.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.L),
+    ) {
+        Icon(painterResource(R.drawable.ic_nav_search), contentDescription = null, tint = Palette.TextDim, modifier = Modifier.size(48.dp))
+        Text(text, fontSize = TypeSize.Lead, color = Palette.TextSoft)
     }
 }

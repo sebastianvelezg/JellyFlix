@@ -23,8 +23,8 @@ android {
         // Google TV on the TCL C6K runs Android 12 or newer; 28 keeps older boxes working too.
         minSdk = 28
         targetSdk = 37
-        versionCode = 33
-        versionName = "2.2.0"
+        versionCode = 34
+        versionName = "2.3.0"
         // The tests that start the app on a device or an emulator (src/androidTest); the CI runs them on an emulator.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -46,6 +46,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // A development build installs beside the release app on the same TV or emulator, each with its own sign-in.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             // Your own key when keystore.properties exists (so updates install over each other on any TV); otherwise the debug key,
             // which gives an APK that can be installed with adb at once.

@@ -63,7 +63,7 @@ fun ModulesTab(vm: AppViewModel, first: FocusRequester) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.modules_set_intro), fontSize = 15.sp, color = Palette.TextDim, modifier = Modifier.width(900.dp))
+        Text(stringResource(R.string.modules_set_intro), fontSize = TypeSize.Body, color = Palette.TextDim, modifier = Modifier.width(900.dp))
         OutlinedTextField(
             value = address,
             onValueChange = { address = it },
@@ -86,10 +86,10 @@ fun ModulesTab(vm: AppViewModel, first: FocusRequester) {
         val status = when {
             modules.checking -> stringResource(R.string.modules_set_checking) to Palette.TextDim
             gate is ModulesGate.Ready -> stringResource(R.string.modules_set_ready, gate.version) to Palette.TextDim
-            gate is ModulesGate.Incompatible -> stringResource(R.string.modules_set_incompatible, gate.version) to Color(0xFFFFB4B4)
+            gate is ModulesGate.Incompatible -> stringResource(R.string.modules_set_incompatible, gate.version) to Palette.Error
             modules.address.isBlank() -> stringResource(R.string.modules_set_none) to Palette.TextDim
-            else -> stringResource(R.string.modules_set_absent) to Color(0xFFFFB4B4)
+            else -> stringResource(R.string.modules_set_absent) to Palette.Error
         }
-        Text(status.first, fontSize = 15.sp, color = status.second)
+        Text(status.first, fontSize = TypeSize.Body, color = status.second)
     }
 }

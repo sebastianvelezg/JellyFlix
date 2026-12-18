@@ -181,7 +181,7 @@ private fun GuideRow(channel: TvChannel, current: TvProgram?, next: TvProgram?, 
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.Surface,
             contentColor = Color.White,
@@ -195,12 +195,12 @@ private fun GuideRow(channel: TvChannel, current: TvProgram?, next: TvProgram?, 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Text(channel.label, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(240.dp))
+            Text(channel.label, fontSize = TypeSize.Lead, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(240.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (current != null) {
                     Text(
                         "${current.title} · ${clock(current.startMs)} – ${clock(current.endMs)}",
-                        fontSize = 16.sp,
+                        fontSize = TypeSize.Body,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -208,12 +208,12 @@ private fun GuideRow(channel: TvChannel, current: TvProgram?, next: TvProgram?, 
                         Box(Modifier.fillMaxWidth(current.progressAt(now)).height(4.dp).background(Palette.Accent))
                     }
                 } else {
-                    Text(channel.name.tags.joinToString(" · "), fontSize = 15.sp, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(channel.name.tags.joinToString(" · "), fontSize = TypeSize.Body, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Text(
                 next?.let { stringResource(R.string.live_next, it.title, clock(it.startMs)) }.orEmpty(),
-                fontSize = 14.sp,
+                fontSize = TypeSize.Small,
                 color = Palette.TextDim,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

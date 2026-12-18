@@ -89,25 +89,25 @@ fun DiagnosticsDialog(vm: AppViewModel, onClose: () -> Unit) {
         LaunchedEffect(Unit) { first.requestFocusSoon() }
         Box(Modifier.fillMaxSize().background(Color(0xE6000000)), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.width(900.dp).clip(RoundedCornerShape(20.dp)).background(Palette.Surface2).padding(24.dp),
+                Modifier.width(900.dp).clip(Corners.Panel).background(Palette.Surface2).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(R.string.settings_diagnostics), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(R.string.settings_diagnostics), fontSize = TypeSize.Title, fontWeight = FontWeight.Bold, color = Color.White)
                 LazyColumn(state = state, modifier = Modifier.heightIn(max = 520.dp)) {
                     itemsIndexed(lines) { index, line ->
                         // Each line can take the focus, so the remote scrolls the list by moving through it.
                         Surface(
                             onClick = {},
                             modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier),
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
+                            shape = ClickableSurfaceDefaults.shape(Corners.Small),
                             colors = ClickableSurfaceDefaults.colors(
                                 containerColor = Color.Transparent,
-                                contentColor = Color(0xFFDDDDDD),
-                                focusedContainerColor = Color(0x33FFFFFF),
+                                contentColor = Palette.TextSoft,
+                                focusedContainerColor = Palette.Line,
                                 focusedContentColor = Color.White,
                             ),
                         ) {
-                            Text(line.ifEmpty { " " }, fontSize = 15.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                            Text(line.ifEmpty { " " }, fontSize = TypeSize.Body, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                         }
                     }
                 }

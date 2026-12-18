@@ -46,7 +46,7 @@ fun LetterRail(selected: String?, onPick: (String) -> Unit, modifier: Modifier =
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.15f),
             ) {
                 Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                    Text(letter, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(letter, fontSize = TypeSize.Small, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

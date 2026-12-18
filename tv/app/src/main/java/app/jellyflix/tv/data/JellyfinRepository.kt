@@ -1851,6 +1851,9 @@ class JellyfinRepository(context: Context) {
             artist = artist,
             format = format,
             runtimeMs = dto.runTimeTicks?.div(10_000),
+            logoUrl = image(ImageType.LOGO, 800) ?: dto.parentLogoItemId?.let { parent ->
+                dto.parentLogoImageTag?.let { api.imageApi.getItemImageUrl(itemId = parent, imageType = ImageType.LOGO, maxWidth = 800, tag = it) }
+            },
             parentId = if (dto.type == BaseItemKind.MUSIC_VIDEO) dto.parentId else null,
             cast = dto.people.orEmpty().filter { it.type == PersonKind.ACTOR || it.type == PersonKind.GUEST_STAR }.take(24).map {
                 CastMember(

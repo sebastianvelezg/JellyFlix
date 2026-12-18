@@ -103,13 +103,13 @@ fun SignInScreen(
                     kotlinx.coroutines.delay(1_000)
                 }
             }
-            Text(stringResource(R.string.signin_code_title), fontSize = 18.sp, color = Palette.TextDim)
+            Text(stringResource(R.string.signin_code_title), fontSize = TypeSize.Lead, color = Palette.TextDim)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         quickCode.chunked(3).joinToString(" "),
-                        fontSize = 64.sp,
+                        fontSize = TypeSize.Hero,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 6.sp,
                         color = Palette.Accent,
@@ -117,7 +117,7 @@ fun SignInScreen(
                     Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(R.string.signin_code_steps),
-                        fontSize = 15.sp,
+                        fontSize = TypeSize.Body,
                         color = Palette.TextDim,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.width(460.dp),
@@ -127,10 +127,10 @@ fun SignInScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         QrImage(quickLink, stringResource(R.string.signin_qr_description), size = 190.dp)
                         Spacer(Modifier.height(8.dp))
-                        Text(stringResource(R.string.signin_qr_caption), fontSize = 14.sp, color = Color.White)
+                        Text(stringResource(R.string.signin_qr_caption), fontSize = TypeSize.Small, color = Color.White)
                         Text(
                             quickLink.substringBefore("/#"),
-                            fontSize = 12.sp,
+                            fontSize = TypeSize.Tiny,
                             color = Palette.TextDim,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -143,7 +143,7 @@ fun SignInScreen(
             Spacer(Modifier.height(12.dp))
             Text(
                 if (secondsLeft > 0) stringResource(R.string.signin_expires, "%d:%02d".format(secondsLeft / 60, secondsLeft % 60)) else "",
-                fontSize = 14.sp,
+                fontSize = TypeSize.Small,
                 color = Palette.TextDim,
                 modifier = Modifier.height(20.dp),
             )
@@ -166,7 +166,7 @@ fun SignInScreen(
             )
             if (fixedServer == null && found.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                Text(stringResource(R.string.signin_found), fontSize = 14.sp, color = Palette.TextDim)
+                Text(stringResource(R.string.signin_found), fontSize = TypeSize.Small, color = Palette.TextDim)
                 androidx.compose.foundation.lazy.LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),

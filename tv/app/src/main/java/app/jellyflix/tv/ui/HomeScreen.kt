@@ -2,9 +2,9 @@ package app.jellyflix.tv.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,23 +51,26 @@ fun HomeScreen(vm: AppViewModel) {
     // "Next up" shares the "Continue watching" row when the layout says so, and that row is on.
     val merged = layout.mergeContinue && HomeRow.Continue !in layout.hidden
 
-    // Rows that scroll into view stop below the top bar instead of sliding under it.
+    // A row that scrolls into view stops with room above it for its title, and the banner is either whole or gone (see [KeepBelowTop]).
     val density = LocalDensity.current
-    val spec = remember(density) { KeepBelowTopBar(with(density) { (TopBarHeight + 64.dp).toPx() }, with(density) { 88.dp.toPx() }) }
+    // The cards stop here; their row's title sits in the room above them.
+    val top = if (Chrome.menuAtTop) TopBarHeight + RowTop else RowTop
+    val spec = remember(density, top) { KeepBelowTop(with(density) { top.toPx() }, with(density) { 88.dp.toPx() }) }
+    val atTop = home.list.isAtTop()
+    Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
     LazyColumn(
         state = home.list,
         // Without the banner the top bar's Down enters the list: the first card on screen takes the focus.
         modifier = Modifier.fillMaxSize().then(if (vm.homeHasBanner) Modifier else Modifier.focusRequester(vm.contentEntry).focusGroup()),
-        contentPadding = PaddingValues(bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.XXL),
     ) {
         when {
-            libs == null || lineup == null -> item { Column(Modifier.fillMaxWidth().height(400.dp)) {} }
+            libs == null || lineup == null -> item { HomeSkeleton() }
             libs.isEmpty -> item { Hint(stringResource(R.string.no_libraries), Modifier.padding(top = 96.dp)) }
-            lineup.isNotEmpty() && layout.banner -> item { Hero(vm, lineup) }
-            // No banner: leave room for the top bar.
-            else -> item { Column(Modifier.fillMaxWidth().height(if (layout.banner) 80.dp else 104.dp)) {} }
+            lineup.isNotEmpty() && layout.banner -> item { Hero(vm, lineup, Modifier.bleedUnderMenu()) }
+            // No banner: a little room above the first row (and, with the menu at the top, room for the bar).
+            else -> item { Column(Modifier.fillMaxWidth().height(if (Chrome.menuAtTop) TopBarHeight + 28.dp else 8.dp)) {} }
         }
         if (libs != null && libs.hasTitles) {
             // The rows come in the order chosen in Settings, Appearance; the ones turned off are not drawn.
@@ -103,21 +106,10 @@ fun HomeScreen(vm: AppViewModel) {
                 HomeRow.NewBooks -> row(vm, R.string.row_new_books, home.newBooks)
             }
         }
+        endRoom()
     }
     }
-}
-
-/** Keeps whatever takes the remote's focus inside the part of the list that is not under the top bar. */
-@OptIn(ExperimentalFoundationApi::class)
-private class KeepBelowTopBar(private val top: Float, private val bottomMargin: Float) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val bottom = containerSize - bottomMargin
-        val trailing = offset + size
-        return when {
-            offset < top && trailing <= bottom -> offset - top
-            trailing > bottom && offset >= top -> minOf(trailing - bottom, offset - top)
-            else -> 0f
-        }
+    TopEdgeFade(visible = !atTop, top = if (Chrome.menuAtTop) TopBarHeight else 0.dp)
     }
 }
 
@@ -138,9 +130,9 @@ private fun NowOnTvRow(vm: AppViewModel) {
     LaunchedEffect(Unit) { modules.loadChannels() }
     val live = modules.channels.filter { it.now != null && !it.now.unavailable }.sortedBy { it.number }.take(14)
     if (live.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.M)) {
         SectionTitle(stringResource(R.string.row_now_on_tv))
-        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SidewaysRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.M)) {
             items(live.size, key = { live[it].id }) { index ->
                 val channel = live[index]
                 Pill(listOfNotNull(channel.name, channel.now?.title).joinToString(" · "), onClick = { modules.tune(channel) })
@@ -152,9 +144,9 @@ private fun NowOnTvRow(vm: AppViewModel) {
 /** Episodes of the series you follow that are about to air, soonest first; choosing one opens its series. */
 @Composable
 private fun UpcomingRow(vm: AppViewModel, upcoming: List<UpcomingEpisode>) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.M)) {
         SectionTitle(stringResource(R.string.row_coming_up))
-        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        SidewaysRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
             items(upcoming.size, key = { upcoming[it].item.id }) { index ->
                 val episode = upcoming[index]
                 val item = episode.item
@@ -190,9 +182,9 @@ private fun airsLabel(airsAt: Long?): String? {
 /** The user's own playlists of movies and episodes, as covers; choosing one opens it. */
 @Composable
 private fun PlaylistsRow(vm: AppViewModel, playlists: List<VideoPlaylist>) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.M)) {
         SectionTitle(stringResource(R.string.row_playlists))
-        LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        SidewaysRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
             items(playlists.size, key = { playlists[it].id }) { index ->
                 val list = playlists[index]
                 CoverCard(
@@ -212,22 +204,24 @@ private fun PlaylistsRow(vm: AppViewModel, playlists: List<VideoPlaylist>) {
 
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier.padding(horizontal = 48.dp), color = Palette.TextDim, fontSize = 16.sp)
+    Text(text, modifier = modifier.padding(horizontal = 48.dp), color = Palette.TextDim, fontSize = TypeSize.Body)
 }
 
 @Composable
 private fun MediaRow(vm: AppViewModel, title: String, items: List<MediaItem>, landscape: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.L)) {
         SectionTitle(title)
-        LazyRow(
+        SidewaysRow(
             contentPadding = PaddingValues(horizontal = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.L),
         ) {
+            // Three titles or fewer are drawn at the large landscape size, so a short row still spans the screen.
+            val wide = landscape || items.size <= 3
             items(items.size, key = { items[it].id }) { index ->
                 val item = items[index]
                 MediaCard(
                     item = item,
-                    landscape = landscape,
+                    landscape = wide,
                     onClick = { vm.open(item) },
                     restoreFocusTo = vm.restoreTarget,
                     onRestored = { vm.restoreTarget = null },

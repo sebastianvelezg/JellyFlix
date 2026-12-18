@@ -86,8 +86,8 @@ fun Screensaver(pictures: List<MediaItem>) {
                         .padding(horizontal = 64.dp, vertical = 48.dp)
                         .alpha(0.9f),
                 ) {
-                    Text(picture.title, fontSize = 30.sp, color = Color.White)
-                    Text(DateFormat.getTimeFormat(context).format(Date(now)), fontSize = 20.sp, color = Color(0xCCFFFFFF))
+                    Text(picture.title, fontSize = TypeSize.Headline, letterSpacing = TightTracking, color = Color.White)
+                    Text(DateFormat.getTimeFormat(context).format(Date(now)), fontSize = TypeSize.Title, color = Color(0xCCFFFFFF))
                 }
             }
         }

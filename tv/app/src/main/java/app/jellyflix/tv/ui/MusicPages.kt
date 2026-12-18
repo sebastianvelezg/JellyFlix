@@ -44,6 +44,10 @@ import app.jellyflix.tv.PlaylistPageState
 import app.jellyflix.tv.R
 import app.jellyflix.tv.data.Song
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.shadow
 
 /** One song in a list: its number (or a note when it is the one playing), title, artist and length. */
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -57,52 +61,55 @@ fun SongRow(
     showAlbum: Boolean = false,
     /** Picked up to be moved (the queue's reorder mode). */
     lifted: Boolean = false,
+    /** Leave out the artist line: on an album by one artist it would repeat the album's own artist on every row. */
+    hideArtist: Boolean = false,
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = ClickableSurfaceDefaults.shape(Corners.Small),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (lifted) Palette.Accent.copy(alpha = 0.3f) else Color.Transparent,
             contentColor = Color.White,
             focusedContainerColor = if (lifted) Palette.Accent.copy(alpha = 0.45f) else Palette.Surface4,
             focusedContentColor = Color.White,
         ),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Palette.Accent), shape = RoundedCornerShape(10.dp))),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, CardFocus.RingColor), shape = Corners.Small)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
             Text(
                 if (current) "♪" else number.toString(),
-                fontSize = 15.sp,
+                fontSize = TypeSize.Body,
                 color = if (current) Palette.Accent else Palette.TextDim,
                 modifier = Modifier.width(28.dp),
             )
             Column(Modifier.weight(1f)) {
-                Text(song.name, fontSize = 16.sp, color = if (current) Palette.Accent else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
+                Text(song.name, fontSize = TypeSize.Body, color = if (current) Palette.Accent else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!hideArtist) Text(
                     if (showAlbum && song.album.isNotBlank()) "${song.artist} · ${song.album}" else song.artist,
-                    fontSize = 12.sp,
+                    fontSize = TypeSize.Small,
                     color = Palette.TextDim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            song.durationMs?.let { Text(formatTime(it), fontSize = 14.sp, color = Palette.TextDim) }
+            song.durationMs?.let { Text(formatTime(it), fontSize = TypeSize.Small, color = Palette.TextDim) }
         }
     }
 }
 
 @Composable
-private fun SongList(vm: AppViewModel, songs: List<Song>?, firstFocus: FocusRequester? = null, showAlbum: Boolean = false) {
+private fun SongList(vm: AppViewModel, songs: List<Song>?, firstFocus: FocusRequester? = null, showAlbum: Boolean = false, albumArtist: String? = null) {
     val music = vm.music
+    val sameArtist = albumArtist != null && songs?.all { it.artist == albumArtist } == true
     when {
-        songs == null -> Hint(stringResource(R.string.loading))
+        songs == null -> SongsSkeleton()
         songs.isEmpty() -> Hint(stringResource(R.string.library_empty))
         else -> LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 56.dp, bottom = 40.dp, end = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            contentPadding = PaddingValues(top = 56.dp, bottom = Space.XXXL, end = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.Hair),
         ) {
             items(songs.size, key = { songs[it].id }) { index ->
                 val song = songs[index]
@@ -112,6 +119,7 @@ private fun SongList(vm: AppViewModel, songs: List<Song>?, firstFocus: FocusRequ
                     current = music?.current?.id == song.id && music.playing,
                     onClick = { vm.playSongs(songs, index) },
                     showAlbum = showAlbum,
+                    hideArtist = sameArtist,
                 )
             }
         }
@@ -119,6 +127,7 @@ private fun SongList(vm: AppViewModel, songs: List<Song>?, firstFocus: FocusRequ
 }
 
 /** The cover and facts on the left, the songs on the right. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CoverAndSongs(
     cover: String?,
@@ -128,22 +137,33 @@ private fun CoverAndSongs(
     actions: @Composable () -> Unit,
     songs: @Composable () -> Unit,
 ) {
-    Row(Modifier.fillMaxSize().padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Column(Modifier.width(300.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                Modifier
-                    .width(260.dp)
-                    .aspectRatio(1f)
-                    .clip(if (round) CircleShape else RoundedCornerShape(14.dp))
-                    .background(Palette.Surface),
-            ) {
-                AsyncImage(model = cover, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    // The page takes the colour of the record: its cover, blurred and darkened, behind everything.
+    Box(Modifier.fillMaxSize()) {
+        CoverBackdrop(cover)
+        Row(Modifier.fillMaxSize().padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.XXL)) {
+            Column(Modifier.width(320.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(Space.S)) {
+                Box(
+                    Modifier
+                        .width(260.dp)
+                        .aspectRatio(1f)
+                        .shadow(24.dp, if (round) CircleShape else Corners.Card)
+                        .clip(if (round) CircleShape else Corners.Card)
+                        .background(Palette.Surface),
+                ) {
+                    AsyncImage(model = cover, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+                Text(title, fontSize = TypeSize.Headline, letterSpacing = TightTracking, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                // The facts on one line: artist, year, number of songs.
+                if (lines.isNotEmpty()) Text(lines.joinToString(" · "), fontSize = TypeSize.Small, color = Palette.TextSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // The actions side by side; one that does not fit goes to a second line instead of off the screen.
+                FlowRow(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.M),
+                    verticalArrangement = Arrangement.spacedBy(Space.M),
+                ) { actions() }
             }
-            Text(title, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            lines.forEach { Text(it, fontSize = 14.sp, color = Palette.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) { actions() }
+            Box(Modifier.weight(1f)) { songs() }
         }
-        Box(Modifier.weight(1f)) { songs() }
     }
 }
 
@@ -161,11 +181,11 @@ fun AlbumScreen(vm: AppViewModel, state: AlbumPageState) {
         title = album.name,
         lines = listOfNotNull(album.artist, album.year?.toString(), tracks?.size?.let { stringResource(R.string.music_songs, it) }),
         actions = {
-            Pill(stringResource(R.string.music_play_album), onClick = { tracks?.let { vm.playSongs(it) } }, accent = true, modifier = Modifier.focusRequester(play))
-            Pill(stringResource(R.string.music_shuffle), onClick = { tracks?.let { vm.playSongs(it, shuffle = true) } })
+            Pill(stringResource(R.string.music_play_album), onClick = { tracks?.let { vm.playSongs(it) } }, accent = true, icon = R.drawable.ic_play, modifier = Modifier.focusRequester(play))
+            Pill(stringResource(R.string.music_shuffle), onClick = { tracks?.let { vm.playSongs(it, shuffle = true) } }, icon = R.drawable.ic_shuffle)
             Pill(stringResource(R.string.music_radio), onClick = { vm.playRadio(album.id) })
         },
-        songs = { SongList(vm, tracks) },
+        songs = { SongList(vm, tracks, albumArtist = album.artist) },
     )
 }
 
@@ -181,8 +201,8 @@ fun PlaylistScreen(vm: AppViewModel, state: PlaylistPageState) {
         title = playlist.name,
         lines = listOfNotNull((tracks?.size ?: playlist.trackCount)?.let { stringResource(R.string.music_songs, it) }),
         actions = {
-            Pill(stringResource(R.string.play), onClick = { tracks?.let { vm.playSongs(it) } }, accent = true, modifier = Modifier.focusRequester(play))
-            Pill(stringResource(R.string.music_shuffle), onClick = { tracks?.let { vm.playSongs(it, shuffle = true) } })
+            Pill(stringResource(R.string.play), onClick = { tracks?.let { vm.playSongs(it) } }, accent = true, icon = R.drawable.ic_play, modifier = Modifier.focusRequester(play))
+            Pill(stringResource(R.string.music_shuffle), onClick = { tracks?.let { vm.playSongs(it, shuffle = true) } }, icon = R.drawable.ic_shuffle)
         },
         songs = { SongList(vm, tracks, showAlbum = true) },
     )
@@ -195,13 +215,13 @@ fun ArtistScreen(vm: AppViewModel, state: ArtistPageState) {
     val albums = state.albums
     val play = remember { FocusRequester() }
     LaunchedEffect(state) { play.requestFocusSoon() }
-    Row(Modifier.fillMaxSize().padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Column(Modifier.width(300.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxSize().padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.XXL)) {
+        Column(Modifier.width(300.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(Space.M)) {
             Box(Modifier.width(220.dp).aspectRatio(1f).clip(CircleShape).background(Palette.Surface)) {
                 AsyncImage(model = artist.imageUrl, contentDescription = artist.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            Text(artist.name, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            artist.overview?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = Palette.TextDim, maxLines = 6, overflow = TextOverflow.Ellipsis) }
+            Text(artist.name, fontSize = TypeSize.Headline, letterSpacing = TightTracking, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            artist.overview?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = TypeSize.Small, color = Palette.TextDim, maxLines = 6, overflow = TextOverflow.Ellipsis) }
             Pill(
                 stringResource(R.string.music_shuffle),
                 onClick = { popular?.let { vm.playSongs(it, shuffle = true) } },
@@ -210,11 +230,11 @@ fun ArtistScreen(vm: AppViewModel, state: ArtistPageState) {
             )
             Pill(stringResource(R.string.music_radio), onClick = { vm.playRadio(artist.id) })
         }
-        LazyColumn(Modifier.weight(1f).fillMaxSize(), contentPadding = PaddingValues(top = 56.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxSize(), contentPadding = PaddingValues(top = 56.dp, bottom = Space.XXXL), verticalArrangement = Arrangement.spacedBy(Space.L)) {
             if (!popular.isNullOrEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(R.string.music_popular), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.S)) {
+                        Text(stringResource(R.string.music_popular), fontSize = TypeSize.Lead, fontWeight = FontWeight.SemiBold, color = Color.White)
                         popular.take(5).forEachIndexed { index, song ->
                             SongRow(index + 1, song, current = vm.music?.current?.id == song.id && vm.music?.playing == true, onClick = { vm.playSongs(popular, index) }, showAlbum = true)
                         }
@@ -222,12 +242,12 @@ fun ArtistScreen(vm: AppViewModel, state: ArtistPageState) {
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.music_albums_of), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Column(verticalArrangement = Arrangement.spacedBy(Space.M)) {
+                    Text(stringResource(R.string.music_albums_of), fontSize = TypeSize.Lead, fontWeight = FontWeight.SemiBold, color = Color.White)
                     when {
                         albums == null -> Hint(stringResource(R.string.loading))
                         albums.isEmpty() -> Hint(stringResource(R.string.library_empty))
-                        else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(end = 48.dp)) {
+                        else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.L), contentPadding = PaddingValues(end = 48.dp)) {
                             items(albums, key = { it.id }) { album ->
                                 CoverCard(album.id, album.name, album.year?.toString(), album.coverUrl, onClick = { vm.openAlbum(album) })
                             }

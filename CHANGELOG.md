@@ -3,6 +3,26 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Jellyflix Web and Jellyflix TV are released together and share one version number.
 
+## [2.3.0] - 2026-12-18
+
+A new look for the TV app: it now feels like a TV app of its own, not the web page on a big screen. Nothing new to learn: the same sections, the same settings and the same things to do, drawn better. The web app and the modules container are unchanged.
+
+### Changed
+- **A side menu.** The sections sit down the left side as icons and open with their names when the remote moves onto them. Back from inside a section goes to the top of the page and to the menu; from the menu it goes Home. The bar at the top is still there: *Settings > Appearance > Menu position*. It goes with the look saved on the server (the web app keeps the key as it is).
+- **Movie, series and episode pages** fill the screen: the backdrop at full strength, the title's logo when the server has one, the facts on one line (year, length, age rating, score, genres, *ends at*), the picture, sound and subtitle tags, and Play next to round buttons for the other actions. A button's name shows under the row while the remote is on it. Seasons are tabs, and episodes show their picture, length and the start of their description. The page either shows its whole first screen or moves on to a row, and never leaves a title cut in half.
+- **Book and audiobook pages** show the cover over a blurred copy of itself, with tidy genres (no long catalogue headings) and a note on where to read a book. **Album pages** have the same background, and an artist's name is no longer repeated on every song of an album that has only one artist.
+- **Home**: the banner is a full-width spotlight that reaches under the menu, with the title's logo and dots that stretch to show which title is on. A row with three titles or fewer is drawn large. In **Discover**, each card keeps its picture's real shape and lights up while the remote is on one of its buttons. *Another one* keeps the remote where it was.
+- **The player** has new controls: back 10 s, play or pause and forward 10 s on the left, round buttons for subtitles, chapters, the sleep timer, episodes and info on the right, each group with the name of its button under it. The timeline has a playhead, chapter marks and fixed-width times. While it loads it shows the title.
+- **Settings** has its sections in a list on the left with an icon each, like the TV's own settings. Moving along the list opens each section, Right goes in, Back comes out to the list. Choices are tabs and switches use the full width.
+- **Search** has a large box with the microphone inside it, an empty state, and how many results each row found ("Movies and series · 7").
+- **One button and one focus everywhere.** Every button is drawn by one component with the same shape, colours and focus: it turns white and grows a little. Cards take a white ring. Tabs look the same in the libraries, music, seasons and settings.
+- **One type scale and one set of spacings.** Inter is the font (as on the web), nine text sizes replace the fifty-odd there were, nothing anyone needs to read is smaller than 13 sp, labels are no longer in capitals, and gaps follow one scale.
+- **Loading shows the page's shape** in quiet blocks that breathe slowly (Home, the libraries, episodes, songs) instead of a spinner or a blank screen.
+- **Calmer motion.** Every animation uses the same three durations and one easing curve. A long title under a card scrolls slowly after a pause, and only when it is cut. With the TV's *Remove animations* on, nothing grows or scrolls: only colours change.
+
+### Added
+- **A development build that installs beside the release app** (`.debug`, named *Jellyflix Dev*), each with its own sign-in. The Watch Next art provider follows the application id so the two do not clash.
+
 ## [2.2.0] - 2026-11-30
 
 Everything since 1.8.1 in one release: the 2.0 and 2.1 work below plus the modules container growing ratings, Library health, Wrapped, saved Match finalists, Seerr and Now on Retro TV.

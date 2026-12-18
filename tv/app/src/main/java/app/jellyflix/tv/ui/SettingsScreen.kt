@@ -1,7 +1,16 @@
 package app.jellyflix.tv.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,56 +98,98 @@ import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 
-private enum class SettingsTab(val label: Int) {
-    Playback(R.string.settings_tab_playback),
-    Subtitles(R.string.settings_tab_subtitles),
-    Display(R.string.settings_tab_display),
-    Appearance(R.string.settings_tab_appearance),
-    Plugins(R.string.settings_tab_plugins),
-    Modules(R.string.settings_tab_modules),
-    Account(R.string.settings_tab_account),
+private enum class SettingsTab(val label: Int, val icon: Int) {
+    Playback(R.string.settings_tab_playback, R.drawable.ic_play),
+    Subtitles(R.string.settings_tab_subtitles, R.drawable.ic_subtitles),
+    Display(R.string.settings_tab_display, R.drawable.ic_display),
+    Appearance(R.string.settings_tab_appearance, R.drawable.ic_palette),
+    Plugins(R.string.settings_tab_plugins, R.drawable.ic_extension),
+    Modules(R.string.settings_tab_modules, R.drawable.ic_nav_modules),
+    Account(R.string.settings_tab_account, R.drawable.ic_group),
 }
 
 /**
- * Settings in tabs, like the web client's: how videos behave, how subtitles look, the screen, the server's plugins (state only)
- * and the account. Left and right move between the tabs, down goes into the one that is open.
+ * Settings as on the TV's own settings: the sections in a list on the left, the open one on the right. Moving along the list
+ * shows each section; Right goes into it, and Back from inside comes out to the list again.
  */
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
     var tab by remember { mutableStateOf(SettingsTab.Playback) }
-    // The first control of the open tab: where Down from the tabs goes.
+    // The first control of the open section: where Right from the list goes.
     val firstControl = remember { FocusRequester() }
     var finding by remember { mutableStateOf(false) }
+    val sections = remember { SettingsTab.entries.associateWith { FocusRequester() } }
+    val findEntry = remember { FocusRequester() }
+    var inside by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Back from a setting returns to the section it is in (or to Search), not straight out of Settings.
+    BackHandler(enabled = inside) { runCatching { (if (finding) findEntry else sections.getValue(tab)).requestFocus() } }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    Row(
+        modifier = Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.XXL),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.width(220.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             SettingsTab.entries.forEach { entry ->
-                Pill(
+                SectionItem(
                     stringResource(entry.label),
-                    onClick = { tab = entry },
-                    selected = tab == entry,
+                    entry.icon,
+                    selected = !finding && tab == entry,
+                    // Moving onto a section shows it; OK goes into it.
+                    onFocus = { finding = false; tab = entry },
+                    onClick = { scope.launch { firstControl.requestFocusSoon() } },
                     modifier = Modifier
-                        .focusProperties { down = firstControl }
+                        .focusRequester(sections.getValue(entry))
+                        .focusProperties { right = firstControl }
                         .then(if (tab == entry) Modifier.focusRequester(vm.contentEntry) else Modifier),
                 )
             }
-            Pill(stringResource(R.string.settings_search), onClick = { finding = !finding }, selected = finding)
+            // Search opens only on OK: it puts the remote in its own box, which must not happen while just passing by.
+            SectionItem(
+                stringResource(R.string.settings_search),
+                R.drawable.ic_nav_search,
+                selected = finding,
+                onClick = { finding = true },
+                modifier = Modifier.padding(top = 12.dp).focusRequester(findEntry),
+            )
         }
-        if (finding) {
-            SettingsFinder(onPick = { picked -> tab = picked; finding = false })
-            return@Column
+        Box(Modifier.weight(1f).fillMaxHeight().onFocusChanged { inside = it.hasFocus }) {
+            if (finding) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.L)) {
+                    SettingsFinder(onPick = { picked -> tab = picked; finding = false; scope.launch { firstControl.requestFocusSoon() } })
+                }
+            } else when (tab) {
+                SettingsTab.Playback -> PlaybackTab(vm, firstControl)
+                SettingsTab.Subtitles -> SubtitlesTab(vm, firstControl)
+                SettingsTab.Display -> DisplayTab(vm, firstControl)
+                SettingsTab.Appearance -> AppearanceTab(vm, firstControl)
+                SettingsTab.Plugins -> PluginsTab(vm, firstControl)
+                SettingsTab.Modules -> ModulesTab(vm, firstControl)
+                SettingsTab.Account -> AccountTab(vm, firstControl)
+            }
         }
-        when (tab) {
-            SettingsTab.Playback -> PlaybackTab(vm, firstControl)
-            SettingsTab.Subtitles -> SubtitlesTab(vm, firstControl)
-            SettingsTab.Display -> DisplayTab(vm, firstControl)
-            SettingsTab.Appearance -> AppearanceTab(vm, firstControl)
-            SettingsTab.Plugins -> PluginsTab(vm, firstControl)
-            SettingsTab.Modules -> ModulesTab(vm, firstControl)
-            SettingsTab.Account -> AccountTab(vm, firstControl)
+    }
+}
+
+/** One section in the list: its picture and name, the open one marked with a soft fill while the remote is elsewhere. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SectionItem(label: String, icon: Int, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: () -> Unit = {}) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().height(48.dp).onFocusChanged { if (it.isFocused) onFocus() },
+        shape = ClickableSurfaceDefaults.shape(Corners.Small),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) Palette.Surface3 else Color.Transparent,
+            contentColor = if (selected) Color.White else Palette.TextSoft,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color.Black,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
+            androidx.tv.material3.Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
+            Text(label, fontSize = TypeSize.Body, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -197,8 +248,8 @@ private fun SettingsFinder(onPick: (SettingsTab) -> Unit) {
         singleLine = true,
         modifier = Modifier.fillMaxWidth().focusRequester(entry),
     )
-    if (text.isNotBlank() && found.isEmpty()) Text(stringResource(R.string.settings_search_none), fontSize = 16.sp, color = Palette.TextDim)
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (text.isNotBlank() && found.isEmpty()) Text(stringResource(R.string.settings_search_none), fontSize = TypeSize.Body, color = Palette.TextDim)
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.S)) {
         items(found.size) { i ->
             val (tab, _) = SETTINGS_INDEX[found[i]]
             Pill("${stringResource(tab.label)} · ${labels[found[i]]}", onClick = { onPick(tab) })
@@ -209,8 +260,8 @@ private fun SettingsFinder(onPick: (SettingsTab) -> Unit) {
 @Composable
 private fun TabBody(content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Space.XXXL),
+        verticalArrangement = Arrangement.spacedBy(Space.M),
     ) { content() }
 }
 
@@ -259,7 +310,7 @@ private fun PlaybackTab(vm: AppViewModel, first: FocusRequester) {
         Toggle(stringResource(R.string.settings_leveling), s.volumeLeveling) { vm.updateSettings { it.copy(volumeLeveling = !it.volumeLeveling) } }
         Note(stringResource(R.string.settings_leveling_note))
 
-        Text(stringResource(R.string.settings_convert_audio), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp))
+        Text(stringResource(R.string.settings_convert_audio), fontSize = TypeSize.Body, color = Color.White, modifier = Modifier.padding(top = 6.dp))
         AudioFormat.entries.forEach { format ->
             Toggle(stringResource(format.label), format in s.convertAudio) {
                 vm.updateSettings { it.copy(convertAudio = if (format in it.convertAudio) it.convertAudio - format else it.convertAudio + format) }
@@ -333,9 +384,9 @@ private fun SubtitleSample(s: TvSettings) {
     val size = with(density) { (s.subtitleSize.fraction * screenHeight).dp.toSp() }
     Box(
         modifier = Modifier
-            .width(720.dp)
+            .fillMaxWidth()
             .height(110.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(Corners.Card)
             .background(Brush.verticalGradient(listOf(Color(0xFF3A4A66), Color(0xFF1B2433)))),
         contentAlignment = if (s.subtitlePosition == SubtitlePosition.High) Alignment.Center else Alignment.BottomCenter,
     ) {
@@ -343,7 +394,7 @@ private fun SubtitleSample(s: TvSettings) {
             stringResource(R.string.settings_sub_sample),
             modifier = Modifier
                 .padding(bottom = if (s.subtitlePosition == SubtitlePosition.High) 0.dp else 10.dp)
-                .then(if (s.subtitleBackground == SubtitleBackground.Box) Modifier.background(Color(0xCC000000)).padding(horizontal = 8.dp, vertical = 2.dp) else Modifier),
+                .then(if (s.subtitleBackground == SubtitleBackground.Box) Modifier.background(Palette.ScrimStrong).padding(horizontal = 8.dp, vertical = 2.dp) else Modifier),
             style = TextStyle(
                 color = Color(s.subtitleColor.argb),
                 fontSize = size,
@@ -397,7 +448,7 @@ private fun DisplayTab(vm: AppViewModel, first: FocusRequester) {
         }
         if (vm.capabilities.isNotEmpty()) {
             SectionTitle(stringResource(R.string.settings_this_tv), Modifier.padding(top = 12.dp), inset = false)
-            vm.capabilities.forEach { Text(it, fontSize = 14.sp, color = Palette.TextDim) }
+            vm.capabilities.forEach { Text(it, fontSize = TypeSize.Small, color = Palette.TextDim) }
         }
     }
 }
@@ -413,8 +464,8 @@ private fun hexColor(hex: String): Color = Color((0xFF000000 or hex.substring(1)
 private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
     val look = vm.appearance
     TabBody {
-        Text(stringResource(R.string.appearance_background), fontSize = 16.sp, color = Color.White)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.appearance_background), fontSize = TypeSize.Body, color = Color.White)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.M), verticalArrangement = Arrangement.spacedBy(Space.M)) {
             CANVASES.forEach { canvas ->
                 val on = look.theme.canvas == canvas.id
                 SwatchPill(
@@ -426,8 +477,8 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
                 )
             }
         }
-        Text(stringResource(R.string.appearance_accent), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.appearance_accent), fontSize = TypeSize.Body, color = Color.White, modifier = Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.M), verticalArrangement = Arrangement.spacedBy(Space.M)) {
             ACCENTS.forEach { accent ->
                 SwatchPill(
                     stringResource(accent.label),
@@ -447,6 +498,14 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
         Toggle(stringResource(R.string.appearance_card_titles), look.cardTitles) { vm.chooseCardTitles(!look.cardTitles) }
         Note(stringResource(R.string.appearance_card_titles_note))
         Choice(
+            stringResource(R.string.appearance_menu_place),
+            app.jellyflix.tv.data.MenuPlace.entries.map { stringResource(it.label) },
+            look.place.ordinal,
+            { vm.chooseMenuPlace(app.jellyflix.tv.data.MenuPlace.entries[it]) },
+            note = stringResource(R.string.appearance_menu_place_note),
+        )
+        // What the buttons show only matters for the bar at the top; the side menu always has icons, and names while it is open.
+        if (look.place == app.jellyflix.tv.data.MenuPlace.Top) Choice(
             stringResource(R.string.appearance_menu),
             NavStyle.entries.map { stringResource(it.label) },
             look.nav.ordinal,
@@ -458,11 +517,11 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
         Note(stringResource(R.string.appearance_top_menu_note))
         look.menu.order.forEach { item ->
             key(item) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.M), verticalAlignment = Alignment.CenterVertically) {
                     if (item == MenuItem.Home) {
-                        Text(stringResource(item.label), fontSize = 16.sp, color = Palette.TextDim, modifier = Modifier.width(430.dp).padding(horizontal = 20.dp))
+                        Text(stringResource(item.label), fontSize = TypeSize.Body, color = Palette.TextDim, modifier = Modifier.weight(1f).padding(horizontal = 20.dp))
                     } else {
-                        Toggle(stringResource(item.label), item !in look.menu.hidden, Modifier.width(430.dp)) { vm.updateMenu { it.toggled(item) } }
+                        Toggle(stringResource(item.label), item !in look.menu.hidden, Modifier.weight(1f)) { vm.updateMenu { it.toggled(item) } }
                     }
                     Pill(stringResource(R.string.appearance_up), onClick = { vm.updateMenu { it.moved(item, -1) } })
                     Pill(stringResource(R.string.appearance_down), onClick = { vm.updateMenu { it.moved(item, 1) } })
@@ -477,8 +536,8 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
         Note(stringResource(R.string.appearance_rows_note))
         look.home.order.forEach { row ->
             key(row) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Toggle(stringResource(row.label), row !in look.home.hidden, Modifier.width(430.dp)) { vm.updateHome { it.toggled(row) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.M), verticalAlignment = Alignment.CenterVertically) {
+                    Toggle(stringResource(row.label), row !in look.home.hidden, Modifier.weight(1f)) { vm.updateHome { it.toggled(row) } }
                     Pill(stringResource(R.string.appearance_up), onClick = { vm.updateHome { it.moved(row, -1) } })
                     Pill(stringResource(R.string.appearance_down), onClick = { vm.updateHome { it.moved(row, 1) } })
                 }
@@ -508,7 +567,7 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
 
         SectionTitle(stringResource(R.string.backup_title), Modifier.padding(top = 12.dp), inset = false)
         Note(stringResource(R.string.backup_note))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
             Pill(stringResource(R.string.backup_save), onClick = vm::saveLookOnServer)
             Pill(stringResource(R.string.backup_load), onClick = vm::loadLookFromServer)
         }
@@ -531,9 +590,9 @@ private fun SwatchPill(label: String, color: Color, selected: Boolean, onClick: 
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.M)) {
             Box(Modifier.size(18.dp).clip(CircleShape).background(color).border(1.dp, Color(0x66FFFFFF), CircleShape))
-            Text(label, fontSize = 15.sp)
+            Text(label, fontSize = TypeSize.Body)
         }
     }
 }
@@ -552,8 +611,8 @@ private fun PluginsTab(vm: AppViewModel, first: FocusRequester) {
     TabBody {
         Surface(
             onClick = { vm.refreshPlugins() },
-            modifier = Modifier.width(720.dp).focusRequester(first),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+            modifier = Modifier.fillMaxWidth().focusRequester(first),
+            shape = ClickableSurfaceDefaults.shape(Corners.Card),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = Palette.Surface2,
                 contentColor = Palette.TextDim,
@@ -564,7 +623,7 @@ private fun PluginsTab(vm: AppViewModel, first: FocusRequester) {
         ) {
             Text(
                 stringResource(R.string.plugins_intro) + "   ·   " + stringResource(R.string.plugins_refresh),
-                fontSize = 14.sp,
+                fontSize = TypeSize.Small,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             )
         }
@@ -576,7 +635,7 @@ private fun PluginsTab(vm: AppViewModel, first: FocusRequester) {
                 report.cards.forEach { PluginCardView(it) }
                 if (report.others.isNotEmpty()) {
                     SectionTitle(stringResource(R.string.plugins_other), Modifier.padding(top = 8.dp), inset = false)
-                    Text(report.others.joinToString("  ·  "), fontSize = 14.sp, color = Palette.TextDim, modifier = Modifier.width(720.dp))
+                    Text(report.others.joinToString("  ·  "), fontSize = TypeSize.Small, color = Palette.TextDim, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -589,8 +648,8 @@ private fun PluginCardView(card: PluginCard) {
     // Focusable only so the remote can scroll down the list; there is nothing to press.
     Surface(
         onClick = {},
-        modifier = Modifier.width(720.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        modifier = Modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.Surface2,
             contentColor = Color.White,
@@ -599,18 +658,18 @@ private fun PluginCardView(card: PluginCard) {
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(card.kind.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.M)) {
+                Text(card.kind.title, fontSize = TypeSize.Lead, fontWeight = FontWeight.SemiBold)
                 val plugin = card.plugin
                 Chip(
                     if (plugin == null) stringResource(R.string.plugins_not_installed)
                     else "${plugin.version} · " + if (plugin.status == "Active") stringResource(R.string.plugins_active) else plugin.status,
                 )
             }
-            Text(stringResource(card.kind.gives), fontSize = 13.sp, color = Palette.TextDim)
+            Text(stringResource(card.kind.gives), fontSize = TypeSize.Small, color = Palette.TextDim)
             if (card.plugin != null) {
-                if (card.tasks.isEmpty()) Text(stringResource(R.string.plugins_no_tasks), fontSize = 13.sp, color = Palette.TextDim)
+                if (card.tasks.isEmpty()) Text(stringResource(R.string.plugins_no_tasks), fontSize = TypeSize.Small, color = Palette.TextDim)
                 card.tasks.forEach { TaskLine(it) }
             }
         }
@@ -634,10 +693,10 @@ private fun TaskLine(task: ServerTask) {
         else -> stringResource(R.string.plugins_never)
     }
     Column(Modifier.padding(top = 6.dp)) {
-        Text(task.name, fontSize = 15.sp, color = Color(0xFFE6E6E6))
-        Text(state, fontSize = 13.sp, color = if (task.running) Palette.Accent else Palette.TextDim)
+        Text(task.name, fontSize = TypeSize.Body, color = Palette.TextSoft)
+        Text(state, fontSize = TypeSize.Small, color = if (task.running) Palette.Accent else Palette.TextDim)
         if (task.running) {
-            Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(4.dp).background(Color(0x33FFFFFF))) {
+            Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(4.dp).background(Palette.Line)) {
                 Box(Modifier.fillMaxWidth(((task.progress ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)).height(4.dp).background(Palette.Accent))
             }
         }
@@ -650,17 +709,17 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
     var confirmSignOut by remember { mutableStateOf(false) }
     TabBody {
-        Text(stringResource(R.string.settings_account, vm.userName), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-        Text(stringResource(R.string.settings_server, vm.serverUrl), fontSize = 15.sp, color = Palette.TextDim)
+        Text(stringResource(R.string.settings_account, vm.userName), fontSize = TypeSize.Title, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(stringResource(R.string.settings_server, vm.serverUrl), fontSize = TypeSize.Body, color = Palette.TextDim)
 
         // Accounts of this TV: switch, add, a PIN for this one, and forgetting it (twice: the remote's OK is easy to press by accident).
         SectionTitle(stringResource(R.string.settings_profiles), Modifier.padding(top = 14.dp), inset = false)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
             Pill(stringResource(R.string.settings_switch_profile), onClick = vm::requestSwitchProfile, modifier = Modifier.focusRequester(first))
             if (vm.profiles.canAdd) Pill(stringResource(R.string.settings_add_account), onClick = vm::addAccount)
         }
         val mine = vm.profiles.active
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.M), modifier = Modifier.padding(top = 8.dp)) {
             if (mine?.hasPin == true) {
                 Pill(stringResource(R.string.settings_change_pin), onClick = { vm.startPinTask(PinTask.Change) })
                 if (!vm.kids.on) Pill(stringResource(R.string.settings_remove_pin), onClick = { vm.startPinTask(PinTask.Remove) })
@@ -676,16 +735,16 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
         val kidsOn = vm.kids.rating
         if (kidsOn == null) {
             if (vm.kids.choices.isNotEmpty()) {
-                Text(stringResource(R.string.kids_pick), fontSize = 14.sp, color = Palette.TextDim)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.kids_pick), fontSize = TypeSize.Small, color = Palette.TextDim)
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
                     vm.kids.choices.forEach { rating -> Pill(rating, onClick = { vm.kids.turnOn(rating) }) }
                 }
             }
         } else {
-            Text(stringResource(R.string.kids_on, kidsOn), fontSize = 16.sp, color = Color.White)
+            Text(stringResource(R.string.kids_on, kidsOn), fontSize = TypeSize.Body, color = Color.White)
             Pill(stringResource(R.string.kids_turn_off), onClick = { vm.startPinTask(PinTask.KidsOff) })
         }
-        vm.kids.error?.let { Text(stringResource(it), fontSize = 14.sp, color = Palette.TextDim) }
+        vm.kids.error?.let { Text(stringResource(it), fontSize = TypeSize.Small, color = Palette.TextDim) }
         Note(stringResource(R.string.kids_note))
         if (vm.profiles.profiles.size >= 2) {
             Toggle(stringResource(R.string.settings_ask_who), vm.askWhoAtStart, Modifier) { vm.updateAskWhoAtStart(!vm.askWhoAtStart) }
@@ -698,15 +757,15 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
         )
 
         Pill(stringResource(R.string.settings_hidden_open), onClick = vm::openHiddenList, modifier = Modifier.padding(top = 18.dp))
-        Text(stringResource(R.string.settings_hidden_note), fontSize = 13.sp, color = Palette.TextDim)
+        Text(stringResource(R.string.settings_hidden_note), fontSize = TypeSize.Small, color = Palette.TextDim)
 
         var showReport by remember { mutableStateOf(false) }
         Pill(stringResource(R.string.settings_diagnostics), onClick = { showReport = true }, modifier = Modifier.padding(top = 18.dp))
-        Text(stringResource(R.string.settings_diagnostics_note), fontSize = 13.sp, color = Palette.TextDim)
+        Text(stringResource(R.string.settings_diagnostics_note), fontSize = TypeSize.Small, color = Palette.TextDim)
         if (showReport) DiagnosticsDialog(vm) { showReport = false }
 
         Pill(stringResource(R.string.stats_open), onClick = vm::openStats, modifier = Modifier.padding(top = 18.dp))
-        Text(stringResource(R.string.stats_open_note), fontSize = 13.sp, color = Palette.TextDim)
+        Text(stringResource(R.string.stats_open_note), fontSize = TypeSize.Small, color = Palette.TextDim)
 
         SectionTitle(stringResource(R.string.settings_storage), Modifier.padding(top = 18.dp), inset = false)
         val cleared = stringResource(R.string.settings_cache_cleared)
@@ -723,7 +782,7 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
         Text(
             stringResource(R.string.settings_about, version),
             color = Palette.TextDim,
-            fontSize = 13.sp,
+            fontSize = TypeSize.Small,
             modifier = Modifier.padding(top = 12.dp),
         )
     }
@@ -733,21 +792,19 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
  * A title, the choices as a row of buttons (the current one marked), and an optional explanation underneath.
  * Left and right stop at the ends of the row (they would jump to a tab); [entry] marks the choice that is on as where the tab's Down goes.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Choice(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, note: String? = null, entry: FocusRequester? = null) {
-    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, fontSize = 16.sp, color = Color.White)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
+        Text(title, fontSize = TypeSize.Body, fontWeight = FontWeight.Medium, color = Color.White)
+        FlowRow(Modifier.offset(x = (-18).dp), horizontalArrangement = Arrangement.spacedBy(Space.Hair), verticalArrangement = Arrangement.spacedBy(Space.Hair)) {
             options.forEachIndexed { i, label ->
-                Pill(
+                ChoiceTab(
                     label,
                     onClick = { onSelect(i) },
                     selected = i == selected,
                     modifier = Modifier
-                        .focusProperties {
-                            if (i == 0) left = FocusRequester.Cancel
-                            if (i == options.lastIndex) right = FocusRequester.Cancel
-                        }
+                        .focusProperties { if (i == options.lastIndex) right = FocusRequester.Cancel }
                         .then(if (entry != null && i == selected) Modifier.focusRequester(entry) else Modifier),
                 )
             }
@@ -758,7 +815,7 @@ private fun Choice(title: String, options: List<String>, selected: Int, onSelect
 
 @Composable
 private fun Note(text: String) {
-    Text(text, fontSize = 13.sp, color = Palette.TextDim, modifier = Modifier.width(720.dp))
+    Text(text, fontSize = TypeSize.Small, color = Palette.TextDim, modifier = Modifier.widthIn(max = 720.dp))
 }
 
 /** A switch the remote's OK flips: the label on the left, its state on the right. */
@@ -767,25 +824,25 @@ private fun Note(text: String) {
 private fun Toggle(label: String, on: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) {
     Surface(
         onClick = onToggle,
-        modifier = modifier.width(720.dp),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
+        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp),
+        shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.Surface2,
             contentColor = Color.White,
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.L),
         ) {
-            Text(label, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(label, fontSize = TypeSize.Body, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(if (on) R.string.settings_on else R.string.settings_off),
-                fontSize = 14.sp,
+                fontSize = TypeSize.Small,
                 fontWeight = FontWeight.SemiBold,
                 color = if (on) Color.White else Palette.TextDim,
                 modifier = Modifier

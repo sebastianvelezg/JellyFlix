@@ -62,14 +62,15 @@ fun MusicScreen(vm: AppViewModel) {
     LaunchedEffect(vm.topBarFocused, choicesFocused) {
         if (vm.musicView == MusicView.Overview && (vm.topBarFocused || choicesFocused)) vm.musicHome.list.animateScrollToItem(0)
     }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.L)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp).onFocusChanged { choicesFocused = it.hasFocus },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.M),
         ) {
+            // The same tabs as a library's sort; the two ways to start music beside them are quiet, the accent stays with the album below.
             MusicView.entries.forEach { view ->
-                Pill(
+                ChoiceTab(
                     stringResource(view.label),
                     onClick = { vm.selectMusicView(view) },
                     selected = vm.musicView == view,
@@ -77,8 +78,8 @@ fun MusicScreen(vm: AppViewModel) {
                 )
             }
             Spacer(Modifier.weight(1f))
-            Pill(stringResource(R.string.music_mix_day), onClick = vm::playDayMix)
-            Pill(stringResource(R.string.music_shuffle_all), onClick = vm::shuffleEverything, accent = true)
+            Pill(stringResource(R.string.music_mix_day), onClick = vm::playDayMix, icon = R.drawable.ic_play)
+            Pill(stringResource(R.string.music_shuffle_all), onClick = vm::shuffleEverything, icon = R.drawable.ic_shuffle)
         }
         when (vm.musicView) {
             MusicView.Overview -> Overview(vm)
@@ -95,8 +96,8 @@ private fun Overview(vm: AppViewModel) {
     LazyColumn(
         state = home.list,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        contentPadding = PaddingValues(bottom = Space.XXXL),
+        verticalArrangement = Arrangement.spacedBy(Space.XL),
     ) {
         item(key = "hero") { MusicHero(vm, home.pick) }
         albumRow(vm, R.string.music_jump_back, home.jumpBack)
@@ -117,7 +118,7 @@ private fun MusicHero(vm: AppViewModel, pick: Pick<Album>) {
             .padding(horizontal = 48.dp)
             .fillMaxWidth()
             .height(250.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(Corners.Panel)
             .background(Palette.Surface2),
     ) {
         if (album?.coverUrl != null) {
@@ -133,36 +134,35 @@ private fun MusicHero(vm: AppViewModel, pick: Pick<Album>) {
                 ),
             )
         }
-        Row(Modifier.fillMaxSize().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(Space.XL), verticalAlignment = Alignment.CenterVertically) {
             if (album != null) {
                 AsyncImage(
                     model = album.coverUrl,
                     contentDescription = album.name,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(Palette.Surface),
+                    modifier = Modifier.fillMaxHeight().aspectRatio(1f).clip(Corners.Card).background(Palette.Surface),
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip(stringResource(R.string.pick_music))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.S)) {
                 when {
                     album != null -> {
-                        Text(album.name, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(album.name, fontSize = TypeSize.Headline, letterSpacing = TightTracking, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            listOfNotNull(album.artist, album.year?.toString()).joinToString(" · "),
-                            fontSize = 15.sp,
+                            listOfNotNull(stringResource(R.string.pick_music), album.artist, album.year?.toString()).joinToString(" · "),
+                            fontSize = TypeSize.Body,
                             color = Palette.TextDim,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Pill(stringResource(R.string.music_play_album), onClick = { vm.playAlbum(album) }, accent = true, centered = true, modifier = Modifier.width(190.dp))
+                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(Space.M), verticalAlignment = Alignment.CenterVertically) {
+                            Pill(stringResource(R.string.music_play_album), onClick = { vm.playAlbum(album) }, accent = true, centered = true, icon = R.drawable.ic_play, modifier = Modifier.width(190.dp))
                             Pill(stringResource(R.string.pick_details), onClick = { vm.openAlbum(album) }, centered = true, modifier = Modifier.width(130.dp))
                             IconPill(R.drawable.ic_refresh, stringResource(R.string.pick_another), onClick = vm::pickAlbum)
                         }
                     }
-                    pick is Pick.Loading -> Text(stringResource(R.string.loading), fontSize = 15.sp, color = Palette.TextDim)
+                    pick is Pick.Loading -> Text(stringResource(R.string.loading), fontSize = TypeSize.Body, color = Palette.TextDim)
                     else -> {
-                        Text(stringResource(R.string.library_empty), fontSize = 15.sp, color = Palette.TextDim)
+                        Text(stringResource(R.string.library_empty), fontSize = TypeSize.Body, color = Palette.TextDim)
                         Pill(stringResource(R.string.pick_another), onClick = vm::pickAlbum)
                     }
                 }
@@ -174,9 +174,9 @@ private fun MusicHero(vm: AppViewModel, pick: Pick<Album>) {
 private fun androidx.compose.foundation.lazy.LazyListScope.albumRow(vm: AppViewModel, title: Int, albums: List<Album>) {
     if (albums.isEmpty()) return
     item(key = title) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.M)) {
             SectionTitle(stringResource(title))
-            LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
                 items(albums.size, key = { albums[it].id }) { index ->
                     val album = albums[index]
                     CoverCard(
@@ -209,20 +209,20 @@ private fun <T> LoadMoreNear(list: PagedList<T>, loadMore: () -> Unit) {
 private fun AlbumGrid(vm: AppViewModel) {
     val list = vm.albumList
     LoadMoreNear(list, vm::loadMoreAlbums)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.L)) {
+        Row(Modifier.padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.M), verticalAlignment = Alignment.CenterVertically) {
             AlbumSort.entries.forEach { sort ->
                 Pill(stringResource(sort.label), onClick = { vm.sortAlbums(sort) }, selected = vm.albumSort == sort)
             }
-            if (list.total > 0) Text(titlesLabel(list.total), color = Palette.TextDim, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
+            if (list.total > 0) Text(titlesLabel(list.total), color = Palette.TextDim, fontSize = TypeSize.Small, modifier = Modifier.padding(start = 12.dp))
         }
         ListBody(list) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(Posters.columns(6)),
                 state = list.grid,
                 contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.L),
+                verticalArrangement = Arrangement.spacedBy(Space.XL),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(list.items.size, key = { list.items[it].id }) { index ->
@@ -253,8 +253,8 @@ private fun ArtistGrid(vm: AppViewModel) {
             columns = GridCells.Fixed(Posters.columns(6)),
             state = list.grid,
             contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.L),
+            verticalArrangement = Arrangement.spacedBy(Space.XL),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(list.items.size, key = { list.items[it].id }) { index ->
@@ -284,8 +284,8 @@ private fun PlaylistGrid(vm: AppViewModel) {
             columns = GridCells.Fixed(Posters.columns(6)),
             state = list.grid,
             contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.L),
+            verticalArrangement = Arrangement.spacedBy(Space.XL),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(list.items.size, key = { list.items[it].id }) { index ->

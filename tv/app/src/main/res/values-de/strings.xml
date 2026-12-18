@@ -154,8 +154,6 @@
     <string name="pick_empty_movies">Es gibt keine Filme zur Auswahl.</string>
     <string name="pick_empty_series">Im Moment gibt es nichts zu beginnen. Alle ausgewählten Serien sind schon angefangen, oder die Bibliothek wird noch gescannt.</string>
     <string name="hero_more_info">Mehr Infos</string>
-    <string name="hero_kind_movie">Film</string>
-    <string name="hero_kind_series">Serien</string>
     <string name="skip_intro">Intro überspringen</string>
     <string name="skip_recap">Rückblick überspringen</string>
     <string name="skip_preview">Vorschau überspringen</string>
@@ -195,7 +193,6 @@
     <string name="music_popular">Beliebte Titel</string>
     <string name="music_albums_of">Alben</string>
     <string name="music_songs">%1$d Songs</string>
-    <string name="music_now_playing">Aktuelle Wiedergabe</string>
     <string name="music_lyrics">Songtext</string>
     <string name="music_queue">Warteschlange</string>
     <string name="music_no_lyrics">Kein Songtext für diesen Song</string>
@@ -234,8 +231,10 @@
     <string name="row_watch_later">Später ansehen</string>
     <string name="row_playlists">Deine Playlists</string>
     <string name="row_favorites">Deine Favoriten</string>
-    <string name="playlist_titles">%1$d Titel</string>
-    <string name="playlist_title_one">1 Titel</string>
+    <plurals name="titles_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="playlist_play_all">Alle abspielen</string>
     <string name="playlist_delete">Diese Playlist löschen</string>
     <string name="playlist_delete_confirm">Playlist %1$s löschen? Die Titel darin bleiben, wo sie sind.</string>
@@ -496,8 +495,8 @@
     <string name="appearance_posters_note">Reihen und Raster folgen: Kleinere Poster passen eine Spalte mehr, größere eine weniger.</string>
     <string name="appearance_menu">Menü-Schaltflächen</string>
     <string name="appearance_menu_note">Was Start, Filme, Live-TV und die anderen Schaltflächen oben zeigen. Mit beidem weichen die Namen den Symbolen, wenn der Platz fehlt.</string>
-    <string name="appearance_top_menu">Menü oben</string>
-    <string name="appearance_top_menu_note">Schalte die Bereiche oben ein oder aus und verschiebe sie. Ein Bereich, für den deine Bibliotheken nichts haben, entfällt ohnehin. Start bleibt immer.</string>
+    <string name="appearance_top_menu">Menübereiche</string>
+    <string name="appearance_top_menu_note">Schalte die Bereiche des Menüs ein oder aus und ändere ihre Reihenfolge. Ein Bereich, für den deine Bibliotheken nichts haben, wird ohnehin ausgelassen. Startseite bleibt immer.</string>
     <string name="appearance_restore_menu">Menü zurücksetzen</string>
     <string name="nav_style_full">Symbole und Namen</string>
     <string name="nav_style_icons">Nur Symbole</string>
@@ -788,4 +787,10 @@
     <!-- Finding servers and several servers -->
     <string name="signin_found">In deinem Netzwerk gefunden</string>
     <string name="profiles_add_server">Konto auf einem anderen Server hinzufügen</string>
+    <string name="appearance_menu_place">Menüposition</string>
+    <string name="appearance_menu_place_note">Das Seitenmenü zeigt nur Symbole und öffnet sich mit den Namen, wenn du dorthin gehst. Die Leiste oben ist das frühere Aussehen.</string>
+    <string name="menu_place_side">Links</string>
+    <string name="menu_place_top">Oben</string>
+    <string name="ends_at">Endet um %1$s</string>
+    <string name="episodes_title">Folgen</string>
 </resources>
