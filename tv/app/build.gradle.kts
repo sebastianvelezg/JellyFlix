@@ -23,8 +23,8 @@ android {
         // Google TV on the TCL C6K runs Android 12 or newer; 28 keeps older boxes working too.
         minSdk = 28
         targetSdk = 37
-        versionCode = 34
-        versionName = "2.3.0"
+        versionCode = 35
+        versionName = "2.4.0"
         // The tests that start the app on a device or an emulator (src/androidTest); the CI runs them on an emulator.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
