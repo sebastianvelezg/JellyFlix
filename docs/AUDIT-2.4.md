@@ -123,7 +123,8 @@ Ninguna está hecha. Se comprobó en el código que no existen ya, y todas usan 
 | Web: tipos, lint, pruebas unitarias (1035), compilación y presupuesto | Pasa. Una prueba de Ajustes falló una vez y no se repitió en las cinco ejecuciones siguientes; causa sin determinar |
 | Módulos: tipos, contrato y pruebas (164) | Pasa |
 | TV: pruebas unitarias (358), lint y compilación de publicación | Pasa |
-| Web: pruebas de navegador (e2e) | Fallan las de reproducción, por falta de `ffmpeg` en el equipo. Otras cuatro pasaron al ejecutarlas solas. No se repitieron después de los últimos cambios |
+| Web: pruebas de navegador (e2e) | Fallan las de reproducción, por falta de `ffmpeg` en el equipo. Otras cuatro pasaron al ejecutarlas solas. No se repitieron después de los últimos cambios; en GitHub pasan todas |
+| TV: pruebas en un emulador (`connectedDebugAndroidTest`, 5) y arranque de la versión de publicación | Pasa en un emulador limpio de este equipo. En GitHub nunca habían llegado a ejecutarse: el emulador no encontraba el televisor virtual y el trabajo esperaba 45 minutos |
 
 **Sin comprobar en pantalla:**
 - El arreglo de Retro TV en la web. Está cubierto por pruebas unitarias; en la TV sí se vio funcionando.
@@ -131,4 +132,3 @@ Ninguna está hecha. Se comprobó en el código que no existen ya, y todas usan 
 - Seerr, TV en directo y el inicio de sesión en la TV.
 - El aviso del mando cuando nada llega a empezar.
 - La TV con «Quitar animaciones» activado, y cualquier televisor real.
-- Las pruebas instrumentadas de Android (`connectedDebugAndroidTest`).

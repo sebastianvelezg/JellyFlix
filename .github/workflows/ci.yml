@@ -168,6 +168,11 @@ jobs:
       - name: Make a TV emulator
         if: steps.changed.outputs.run == 'true'
         run: |
+          # avdmanager and the emulator have to look in the same folder. GitHub's machine sets XDG_CONFIG_HOME, and its avdmanager puts the TV in there,
+          # where the emulator does not look: it said "Unknown AVD name" and closed. ANDROID_AVD_HOME is the one setting that both of them read first.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "system-images;android-34;android-tv;x86"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n ci -k "system-images;android-34;android-tv;x86" -d tv_1080p --force
@@ -175,12 +180,18 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         run: |
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
-          for i in $(seq 1 90); do
-            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+          emulator=$!
+          # No "adb wait-for-device": it waits for ever when the emulator has closed. This stops as soon as it closes, or after 15 minutes, and says why.
+          while [ "$SECONDS" -lt 900 ] && kill -0 "$emulator" 2>/dev/null; do
+            if [ "$(timeout 10 "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              echo "The TV is ready after $SECONDS seconds."
+              exit 0
+            fi
             sleep 5
           done
-          "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed
+          tail -n 60 "$RUNNER_TEMP/emulator.log"
+          echo "::error::The TV emulator was not ready after $SECONDS seconds. What it said is above."
+          exit 1
       - name: The debug build starts (instrumented tests)
         if: steps.changed.outputs.run == 'true'
         run: chmod +x gradlew && ./gradlew --no-daemon :app:connectedDebugAndroidTest
@@ -188,7 +199,8 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         run: ./gradlew --no-daemon :app:assembleRelease && ADB="$ANDROID_HOME/platform-tools/adb" bash ../tools/smoke-tv-release.sh
       - name: Keep the reports of a failed run
-        if: failure()
+        # A job that runs out of time counts as cancelled, not as failed.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: tv-smoke-reports
