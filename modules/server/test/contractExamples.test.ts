@@ -72,10 +72,11 @@ const channelDef: ChannelDef = {
 }
 
 describe('example answers for the TV app', () => {
-  it('channels: the list and the window around now', async () => {
+  it('channels: the list, the window around now, and the guide', async () => {
     const made = await call<{ id: string }>('POST', '/v1/channels', 'tok-admin', channelDef)
     check('channels', await call('GET', '/v1/channels', 'tok-ben'))
     check('channel-window', await call('GET', `/v1/channels/${made.id}/window`, 'tok-ben'))
+    check('guide', await call('GET', `/v1/guide?from=${NOW}&to=${NOW + 4 * 3600}`, 'tok-ben'))
   })
 
   it('match: a room in the middle of swiping, a finished one, and the list of rooms', async () => {

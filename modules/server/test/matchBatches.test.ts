@@ -49,3 +49,25 @@ describe('Match on phones without the container\'s own key', () => {
     assert.equal(local.phase, 'swipe')
   })
 })
+
+describe('Match late in a long session', () => {
+  it('still finds new films when Jellyfin answers with the ones already dealt first', async () => {
+    const films = Array.from({ length: 120 }, (_, i) => ({ Id: `m${String(i).padStart(3, '0')}`, Name: `Film ${i}`, Type: 'Movie', RunTimeTicks: 100 * 60 * 10_000_000 }))
+    const jellyfin: JellyfinClient = {
+      hasServiceKey: false,
+      post: () => Promise.reject(new Error('not used')),
+      getAsService: () => Promise.reject(new Error('not used')),
+      // The worst luck a random order can have: always the same one, so what was dealt before comes back at the front.
+      async get<T>(_path: string, _token: string, query?: Record<string, string | number | boolean | string[] | undefined>): Promise<T> {
+        return { Items: films.slice(0, Number(query?.limit)) } as T
+      },
+    }
+    const match = createMatchService(openDb(':memory:'), jellyfin)
+    let room = await match.create(HOST, { mode: 'local', deckSize: 6 }, 1_800_000_000)
+    // Nobody likes anything: each round asks for six more. Sixty films in, a fixed limit used to say there were no more.
+    for (let round = 0; round < 14; round += 1) {
+      for (const card of room.deck) room = await match.swipe(HOST, room.id, card.id, 'pass', 1_800_000_000 + round)
+      assert.equal(room.phase, 'swipe', `round ${round + 2} has cards`)
+    }
+  })
+})

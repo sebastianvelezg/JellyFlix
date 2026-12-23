@@ -7,7 +7,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -30,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -55,6 +60,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +92,9 @@ val RailCollapsed = 72.dp
 /** The width of the side menu while the remote is on it: pictures and names. */
 private val RailExpanded = 240.dp
 
+/** The room between the side menu's buttons and its edges. */
+private val RailInset = 12.dp
+
 /** The height the top bar takes, when the menu is at the top. */
 val TopBarHeight = 76.dp
 
@@ -107,7 +117,7 @@ fun Modifier.bleedUnderMenu(extra: Dp = 0.dp) = layout { measurable, constraints
 }
 
 /** The sections that draw from the top edge themselves (a banner at the top, or their own spacing). */
-private val OwnTop = setOf(Tab.Home, Tab.Movies, Tab.Series, Tab.Anime, Tab.MusicVideos, Tab.Books, Tab.Collections)
+private val OwnTop = setOf(Tab.Home, Tab.Movies, Tab.Series, Tab.Anime, Tab.MusicVideos, Tab.Books, Tab.Collections, Tab.Modules)
 
 /** The section, with the menu beside it (it opens over the section while the remote is on it) or above it. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -129,6 +139,18 @@ fun MainScreen(vm: AppViewModel) {
         }
     }
 
+    // Coming back from a page, the card or button it was opened from takes the remote (restoreTarget). When it is no longer there (a
+    // title watched to the end leaves "Continue watching") or the section does not restore by title (Search), the remote goes back into
+    // the section all the same: without this nothing would have it, and the next press would go anywhere.
+    var inSection by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(700)
+        vm.restoreTarget = null
+        if (inSection || vm.topBarFocused || vm.contentEntry.requestFocusSoon()) return@LaunchedEffect
+        scrollToTop(vm)
+        vm.contentEntry.requestFocusSoon()
+    }
+
     Box(Modifier.fillMaxSize()) {
         val top = if (vm.tab in OwnTop) Modifier else Modifier.padding(top = ContentTop)
         // While music is queued a bar sits at the bottom; the lists stop above it.
@@ -139,6 +161,7 @@ fun MainScreen(vm: AppViewModel) {
                 .padding(start = ContentStart)
                 .then(top)
                 .then(bar)
+                .onFocusChanged { inSection = it.hasFocus }
                 // Coming back from the menu lands where the remote was in the section (the first control the first time).
                 .focusRestorer(vm.contentEntry),
         ) {
@@ -153,7 +176,7 @@ fun MainScreen(vm: AppViewModel) {
             }
         }
         NormalTextSize { if (atTop) TopBar(vm, menuEntry) else SideRail(vm, menuEntry) }
-        if (vm.music?.hasQueue == true) NowPlayingBar(vm, Modifier.align(Alignment.BottomCenter))
+        if (vm.music?.hasQueue == true) NowPlayingBar(vm, Modifier.align(Alignment.BottomCenter).padding(start = ContentStart + Space.Inset))
     }
 }
 
@@ -187,7 +210,13 @@ private fun AppViewModel.choose(tab: Tab, scope: kotlinx.coroutines.CoroutineSco
  */
 @Composable
 private fun SideRail(vm: AppViewModel, entry: FocusRequester) {
+    var here by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
+    // The menu waits a moment before it opens: when a page replaces what the remote was on, the focus may touch the menu on its way.
+    LaunchedEffect(here) {
+        if (here) kotlinx.coroutines.delay(60)
+        open = here
+    }
     val width by animateDpAsState(if (open) RailExpanded else RailCollapsed, motion(Motion.Base), label = "rail")
     val scope = rememberCoroutineScope()
     val (pinned, sections) = vm.tabs.partition { it == Tab.Search || it == Tab.Settings }
@@ -196,14 +225,15 @@ private fun SideRail(vm: AppViewModel, entry: FocusRequester) {
 
     Box(Modifier.fillMaxHeight()) {
         // Behind the menu: while closed, a shade as wide as the menu that is gone by the time the sections' text starts (banners and
-        // rows pass under it); while open, a wide shade so the names read over any picture.
+        // rows pass under it). It stays dark as far as the pictures of the menu reach: a bright cover under them would hide them.
+        // While open, a wide shade so the names read over any picture.
         Box(
             Modifier
                 .fillMaxHeight()
                 .width(if (open) RailExpanded + 220.dp else RailCollapsed)
                 .background(
-                    if (open) Brush.horizontalGradient(0f to Palette.Black, 0.55f to Palette.Black.copy(alpha = 0.92f), 1f to Color.Transparent)
-                    else Brush.horizontalGradient(0f to Palette.Black.copy(alpha = 0.9f), 0.55f to Palette.Black.copy(alpha = 0.6f), 1f to Color.Transparent),
+                    if (open) Brush.horizontalGradient(0f to Palette.Black, 0.5f to Palette.Black.copy(alpha = 0.97f), 1f to Color.Transparent)
+                    else Brush.horizontalGradient(0f to Palette.Black.copy(alpha = 0.96f), 0.64f to Palette.Black.copy(alpha = 0.88f), 1f to Color.Transparent),
                 ),
         )
         Column(
@@ -211,13 +241,13 @@ private fun SideRail(vm: AppViewModel, entry: FocusRequester) {
                 .fillMaxHeight()
                 .width(width)
                 .onFocusChanged {
-                    open = it.hasFocus
+                    here = it.hasFocus
                     vm.topBarFocused = it.hasFocus
                 }
                 // Moving onto the menu always lands on the section in use, not on the item the remote last left.
                 .focusProperties { onEnter = { runCatching { entry.requestFocus() } } }
                 .focusGroup()
-                .padding(horizontal = 12.dp, vertical = 24.dp),
+                .padding(horizontal = RailInset, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
@@ -240,9 +270,9 @@ private fun SideRail(vm: AppViewModel, entry: FocusRequester) {
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
-                first.forEach { tab -> RailItem(vm, tab, open, entry) { vm.choose(tab, scope) } }
+                first.forEach { tab -> RailItem(vm, tab, open, width - RailInset * 2, entry) { vm.choose(tab, scope) } }
             }
-            last.forEach { tab -> RailItem(vm, tab, open, entry) { vm.choose(tab, scope) } }
+            last.forEach { tab -> RailItem(vm, tab, open, width - RailInset * 2, entry) { vm.choose(tab, scope) } }
         }
     }
 }
@@ -250,40 +280,48 @@ private fun SideRail(vm: AppViewModel, entry: FocusRequester) {
 /**
  * One section of the side menu: its picture, and its name while the menu is open. The section in use is drawn in the accent colour;
  * the one the remote is on turns white, as every focused button does.
+ *
+ * What takes the remote is only as wide as the closed menu, and the name is drawn out over the section. Right looks for something
+ * whose edge lies further right than what it leaves: measured from the open menu, a small cover under it would not count, and the
+ * remote would jump to a button far from where it was.
  */
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun RailItem(vm: AppViewModel, tab: Tab, open: Boolean, entry: FocusRequester, onClick: () -> Unit) {
+private fun RailItem(vm: AppViewModel, tab: Tab, open: Boolean, width: Dp, entry: FocusRequester, onClick: () -> Unit) {
     val label = stringResource(tab.label)
-    val selected = vm.tab == tab
-    Surface(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
+    val here = vm.tab == tab
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val ink = when {
+        focused -> Color.Black
+        here -> Palette.Accent
+        else -> Color.White.copy(alpha = 0.7f)
+    }
+    Box(
+        Modifier
+            .width(RailCollapsed - RailInset * 2)
             .height(44.dp)
-            .semantics { contentDescription = label }
-            .then(if (selected) Modifier.focusRequester(entry) else Modifier),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = if (selected) Palette.Accent else Color.White.copy(alpha = 0.7f),
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            .semantics { contentDescription = label; selected = here }
+            .then(if (here) Modifier.focusRequester(entry) else Modifier)
+            .clickable(interaction, indication = null, role = Role.Tab, onClick = onClick),
     ) {
         Row(
             // The picture sits in the middle of the closed menu and does not move when it opens.
-            modifier = Modifier.fillMaxSize().padding(start = 13.dp, end = 12.dp),
+            modifier = Modifier
+                .wrapContentWidth(Alignment.Start, unbounded = true)
+                .width(width)
+                .fillMaxHeight()
+                .background(if (focused) Color.White else Color.Transparent, RoundedCornerShape(50))
+                .padding(start = 13.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(painterResource(tab.icon), contentDescription = null, modifier = Modifier.size(22.dp))
+            Icon(painterResource(tab.icon), contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
             if (open) {
                 Text(
                     label,
+                    color = ink,
                     fontSize = TypeSize.Body,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (here) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

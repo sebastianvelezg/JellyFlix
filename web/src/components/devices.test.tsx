@@ -124,6 +124,9 @@ describe('Play on…', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument())
     await ui.click(screen.getByRole('button', { name: 'Stop' }))
     await waitFor(() => expect(mock.remoteLog.at(-1)).toBe('tv-session Stop'))
+    // Nothing is left to control: the remote goes, and does not say "Starting…" for ever.
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Playing on Living room TV' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /On Living room TV/ })).not.toBeInTheDocument()
   })
 
   it('offers a TV that is already playing, and its remote can seek and skip', async () => {
@@ -149,6 +152,46 @@ describe('Play on…', () => {
     await waitFor(() => expect(mock.remoteLog.at(-1)).toBe('tv-session NextTrack'))
     await ui.click(screen.getByRole('button', { name: 'Stop' }))
     await waitFor(() => expect(mock.remoteLog.at(-1)).toBe('tv-session Stop'))
+  })
+
+  it('counts the time between reports, answers a press at once, and moves by ten seconds from where it is', async () => {
+    const ui = userEvent.setup()
+    const session = await connect(mock.url, 'tester', 'secret')
+    await playOnDevice(session, 'tv-session', 'm0007', 60)
+    render(
+      <RemoteProvider session={session} go={vi.fn()}>
+        <p>page</p>
+      </RemoteProvider>,
+    )
+    await ui.click(await screen.findByRole('button', { name: /On Living room TV/ }))
+    const position = () => screen.getByRole('slider', { name: 'Position' }).getAttribute('aria-valuetext')
+    expect(position()).toBe('1:00 / 10:00')
+    // The device still says 1:00: the second that passed is counted here.
+    await waitFor(() => expect(position()).toBe('1:01 / 10:00'), { timeout: 3000 })
+    await ui.click(screen.getByRole('button', { name: 'Pause' }))
+    mock.remoteLog.length = 0
+    await ui.click(screen.getByRole('button', { name: 'Forward 10 seconds' }))
+    expect(position()).toMatch(/^1:1\d /)
+    await waitFor(() => expect(mock.remoteLog.at(-1)).toMatch(/^tv-session Seek 7\d{8}$/))
+    await controlDevice(session, 'tv-session', 'stop')
+  })
+
+  it('closes to a pill that opens it again, and the pill can be put away', async () => {
+    const ui = userEvent.setup()
+    const session = await connect(mock.url, 'tester', 'secret')
+    await playOnDevice(session, 'tv-session', 'm0007')
+    render(
+      <RemoteProvider session={session} go={vi.fn()}>
+        <p>page</p>
+      </RemoteProvider>,
+    )
+    await ui.click(await screen.findByRole('button', { name: /On Living room TV/ }))
+    await ui.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('region', { name: 'Playing on Living room TV' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /On Living room TV/ })).toBeInTheDocument()
+    await ui.click(screen.getByRole('button', { name: 'Hide' }))
+    expect(screen.queryByRole('button', { name: /On Living room TV/ })).not.toBeInTheDocument()
+    await controlDevice(session, 'tv-session', 'stop')
   })
 
   it('has a compact button for one episode that asks the same question', async () => {
@@ -311,7 +354,15 @@ describe('this browser as a device that other devices can control', () => {
       document.dispatchEvent(new Event('visibilitychange'))
       await ui.click(await screen.findByRole('button', { name: /On Web browser: Test Movie 009/ }))
       const bar = await screen.findByRole('region', { name: 'Playing on Web browser' })
-      expect(bar).toHaveTextContent('0:15 / 0:30')
+      expect(bar).toHaveTextContent('0:150:30')
+      expect(screen.getByRole('slider', { name: 'Position' })).toHaveAttribute('aria-valuetext', '0:15 / 0:30')
+      // A film has nothing after it, so there is no "next"; and a browser lets others change how loud it plays.
+      expect(screen.queryByRole('button', { name: 'Next episode' })).not.toBeInTheDocument()
+      const volume = screen.getByRole('slider', { name: 'Volume' })
+      fireEvent.change(volume, { target: { value: '40' } })
+      fireEvent.pointerUp(volume)
+      fireEvent.blur(volume)
+      await waitFor(() => expect(own.remoteLog).toEqual([`web-${computer.deviceId} SetVolume 40`]))
     } finally {
       await own.close()
     }

@@ -29,14 +29,17 @@ test('a collection can be pinned to the home page as a row of its own, and unpin
   await expect(page.getByRole('button', { name: 'Pinned to home' })).toHaveAttribute('aria-pressed', 'true')
 
   await page.goto('/#/')
-  // Rows far down the page are only read when they come near the screen.
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   const row = page.getByRole('region', { name: 'Test Collection 002' })
-  await expect(row.getByRole('button', { name: /Open Test Movie 004/ })).toBeVisible()
+  // Rows far down the page are only read when they come near the screen, and the page grows as the rows above arrive: down again until it is there.
+  const scrolledTo = () =>
+    expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await expect(row.getByRole('button', { name: /Open Test Movie 004/ })).toBeVisible({ timeout: 700 })
+    }).toPass()
+  await scrolledTo()
   // It is kept for the next visit.
   await page.reload()
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-  await expect(page.getByRole('region', { name: 'Test Collection 002' })).toBeVisible()
+  await scrolledTo()
 
   await page.goto('/#/settings')
   await page.getByRole('tab', { name: 'Appearance' }).click()

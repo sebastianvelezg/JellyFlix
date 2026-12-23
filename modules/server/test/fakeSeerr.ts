@@ -94,7 +94,7 @@ export function fakeSeerr(): FakeSeerr {
       return json({ message: "Parameter 'query' must be url encoded. Its value may not contain reserved characters." }, 400)
     }
     if (path === '/search') return json({ page: Number(url.searchParams.get('page')), totalPages: 3, totalResults: 55, results: RESULTS })
-    if (path === '/movie/603') return json({ id: 603, title: 'The Matrix', releaseDate: '1999-03-30', tagline: 'Free your mind.', posterPath: '/matrix.jpg', mediaInfo: { status: 5 } })
+    if (path === '/movie/603') return json({ id: 603, title: 'The Matrix', releaseDate: '1999-03-30', tagline: 'Free your mind.', posterPath: '/matrix.jpg', backdropPath: '/matrix-wide.jpg', mediaInfo: { status: 5 } })
     if (path === '/tv/1396') {
       // As the real one: the seasons asked for are in the requests of the title, not in its seasons.
       const requests = state.requests

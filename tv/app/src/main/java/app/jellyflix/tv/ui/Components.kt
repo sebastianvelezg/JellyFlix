@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
@@ -53,6 +54,7 @@ import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.jellyflix.tv.R
@@ -72,6 +74,19 @@ suspend fun FocusRequester.requestFocusSoon(): Boolean {
         kotlinx.coroutines.delay(50)
     }
     return false
+}
+
+/**
+ * Puts the remote back on this button or card when a page closes, and makes sure it got there ([focused]). Asked from outside, the
+ * section's own memory (MainScreen's focusRestorer) can send the remote to the section's first control instead; asked once more, now
+ * from inside the section, it goes where it should.
+ */
+suspend fun FocusRequester.takeFocusBack(focused: () -> Boolean) {
+    repeat(3) {
+        if (!requestFocusSoon()) return
+        androidx.compose.runtime.withFrameNanos { }
+        if (focused()) return
+    }
 }
 
 /**
@@ -153,6 +168,8 @@ fun MediaCard(
     onLongClick: (() -> Unit)? = null,
     /** Show the whole picture on a plain background instead of filling the card (a channel's logo, which must not be cut). */
     contain: Boolean = false,
+    /** How far it is, along the bottom: watched so far, or how much of what is on a channel has gone by. */
+    progress: Float? = item.progress,
 ) {
     val cardMenu = LocalCardMenu.current
     val width = (if (landscape) 272.dp else 140.dp) * Posters.scale
@@ -161,7 +178,7 @@ fun MediaCard(
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(restoreFocusTo, item.id) {
         if (restoreFocusTo != null && restoreFocusTo == item.id) {
-            requester.requestFocusSoon()
+            requester.takeFocusBack { focused }
             onRestored()
         }
     }
@@ -189,7 +206,7 @@ fun MediaCard(
                 focusedBorder = Border(BorderStroke(CardFocus.Ring, CardFocus.RingColor), shape = Corners.Card),
             ),
         ) {
-            Box(Modifier.fillMaxSize().background(if (contain) Color(0xFF34343A) else Palette.Surface)) {
+            Box(Modifier.fillMaxSize().background(if (contain) Palette.Surface3 else Palette.Surface)) {
                 val image = if (landscape) item.landscapeUrl else item.posterUrl
                 if (image == null) {
                     Text(
@@ -206,23 +223,15 @@ fun MediaCard(
                     modifier = if (contain) Modifier.fillMaxSize().padding(14.dp) else Modifier.fillMaxSize(),
                 )
                 if (item.played) {
-                    Text(
-                        stringResource(R.string.watched_badge),
-                        fontSize = TypeSize.Tiny,
-                        color = Color.White,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Palette.ScrimStrong)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-                val progress = item.progress
-                if (progress != null && progress > 0f && progress < 1f) {
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Palette.Scrim)) {
-                        Box(Modifier.fillMaxWidth(progress).height(4.dp).background(Palette.Accent))
+                    // A tick in the corner says it without a word to fit on a small poster.
+                    Box(Modifier.align(Alignment.TopEnd).padding(Space.S).size(24.dp).background(Palette.ScrimStrong, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.watched_badge), tint = Color.White, modifier = Modifier.size(16.dp))
                     }
+                }
+                if (progress != null && progress > 0f && progress < 1f) {
+                    // Inside the picture's corners, over a shade that keeps it clear on a bright one.
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Palette.ScrimStrong))))
+                    WatchedBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(if (landscape) Space.M else Space.S))
                 }
             }
         }
@@ -309,7 +318,7 @@ fun NavPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.S),
         ) {
-            if (style != NavStyle.Text) androidx.tv.material3.Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
+            if (style != NavStyle.Text) Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
             if (style != NavStyle.Icons) Text(label, fontSize = TypeSize.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -347,7 +356,7 @@ fun CoverCard(
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(restoreFocusTo, id) {
         if (restoreFocusTo != null && restoreFocusTo == id) {
-            requester.requestFocusSoon()
+            requester.takeFocusBack { focused }
             onRestored()
         }
     }

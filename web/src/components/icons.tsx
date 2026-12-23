@@ -40,6 +40,32 @@ export const PeopleIcon = () => (
   </Icon>
 )
 
+/** Bars of a chart: Wrapped. */
+export const ChartIcon = () => (
+  <Icon>
+    <path d="M5 20v-7M12 20V5M19 20v-10" />
+  </Icon>
+)
+/** A line that beats: the health of the library. */
+export const HealthIcon = () => (
+  <Icon>
+    <path d="M3 12h4l2.5-6 4.5 12 2.5-6H21" />
+  </Icon>
+)
+/** A door with an arrow out of it. */
+export const SignOutIcon = () => (
+  <Icon>
+    <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" />
+    <path d="M15.5 8 20 12l-4.5 4M20 12H9.5" />
+  </Icon>
+)
+export const UndoIcon = () => (
+  <Icon>
+    <path d="M8.5 5 4 9.5 8.5 14" />
+    <path d="M4 9.5h10a5.5 5.5 0 0 1 0 11h-3" />
+  </Icon>
+)
+
 export const PlayIcon = () => (
   <Icon fill="currentColor" stroke="none">
     <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" />
@@ -70,6 +96,11 @@ export const PauseIcon = () => (
   <Icon fill="currentColor" stroke="none">
     <rect x="6" y="4" width="4" height="16" rx="1" />
     <rect x="14" y="4" width="4" height="16" rx="1" />
+  </Icon>
+)
+export const StopIcon = () => (
+  <Icon fill="currentColor" stroke="none">
+    <rect x="6" y="6" width="12" height="12" rx="2" />
   </Icon>
 )
 export const BackIcon = () => (

@@ -12,10 +12,11 @@ import {
   type MatchRoomSummary,
 } from '../../../core/modules'
 import { t } from '../../../i18n'
-import { PhoneIcon, TvIcon } from '../../icons'
+import { BackIcon, ChevronRightIcon, PhoneIcon, TvIcon } from '../../icons'
 import { errorText } from '../../useAsync'
 import type { Navigate } from '../../route'
 import { useModulesClient } from '../ModulesProvider'
+import { PosterFan } from '../PosterFan'
 import { lengthLabel, markScreen } from './matchShared'
 import { MatchRoom } from './MatchRoom'
 
@@ -61,7 +62,7 @@ export function MatchPage({ session, go, join }: { session: Session; go: Navigat
       />
     )
   }
-  return roomId ? <MatchRoom key={roomId} session={session} id={roomId} go={go} onLeave={() => open(null)} /> : <Start onOpen={open} />
+  return roomId ? <MatchRoom key={roomId} session={session} id={roomId} go={go} onLeave={() => open(null)} /> : <Start session={session} onOpen={open} />
 }
 
 /** An invitation link was opened: the room with that code is joined, and then it is the room that shows. */
@@ -86,7 +87,7 @@ function Joining({ code, onJoined, onCancel }: { code: string; onJoined: (id: st
   if (error) {
     return (
       <div className="mx-auto max-w-md space-y-3 text-center">
-        <p role="alert" className="text-red-300">{error}</p>
+        <p role="alert" className="alert-error">{error}</p>
         <button type="button" className="btn" onClick={onCancel}>
           {t('Back')}
         </button>
@@ -97,12 +98,12 @@ function Joining({ code, onJoined, onCancel }: { code: string; onJoined: (id: st
 }
 
 /** The first thing: how is it going to be played? Then (after choosing) what to watch. */
-function Start({ onOpen }: { onOpen: (id: string) => void }) {
+function Start({ session, onOpen }: { session: Session; onOpen: (id: string) => void }) {
   const [mode, setMode] = useState<MatchMode | null>(null)
-  return mode ? <Setup mode={mode} onBack={() => setMode(null)} onOpen={onOpen} /> : <Home onChoose={setMode} onOpen={onOpen} />
+  return mode ? <Setup mode={mode} onBack={() => setMode(null)} onOpen={onOpen} /> : <Home session={session} onChoose={setMode} onOpen={onOpen} />
 }
 
-function Home({ onChoose, onOpen }: { onChoose: (mode: MatchMode) => void; onOpen: (id: string) => void }) {
+function Home({ session, onChoose, onOpen }: { session: Session; onChoose: (mode: MatchMode) => void; onOpen: (id: string) => void }) {
   const { client } = useModulesClient()
   const [rooms, setRooms] = useState<MatchRoomSummary[]>([])
   const [code, setCode] = useState('')
@@ -136,7 +137,8 @@ function Home({ onChoose, onOpen }: { onChoose: (mode: MatchMode) => void; onOpe
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <header className="text-center">
-        <h2 className="text-2xl font-semibold tracking-tight text-white">{t('What are we watching tonight?')}</h2>
+        <PosterFan session={session} className="mx-auto mb-6 h-32 sm:h-36" />
+        <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{t('What are we watching tonight?')}</h2>
         <p className="mt-1 text-sm text-neutral-400">{t('Swipe films until you all like the same one. How do you want to play?')}</p>
       </header>
 
@@ -176,16 +178,16 @@ function Home({ onChoose, onOpen }: { onChoose: (mode: MatchMode) => void; onOpe
             </button>
           </form>
         ) : (
-          <button type="button" className="text-sm text-neutral-400 underline-offset-4 hover:text-white hover:underline" onClick={() => setCoding(true)}>
+          <button type="button" className="btn" onClick={() => setCoding(true)}>
             {t('Do you have a code? Join a Match')}
           </button>
         )}
-        {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
+        {error && <p role="alert" className="alert-error mx-auto mt-3 max-w-md">{error}</p>}
       </section>
 
       {rooms.length > 0 && (
         <section aria-label={t('Your Matches')} className="space-y-2">
-          <h2 className="text-base font-semibold text-white">{t('Your Matches')}</h2>
+          <h2 className="text-lg font-semibold text-white">{t('Your Matches')}</h2>
           <ul className="space-y-2">
             {rooms.map((r) => (
               <li key={r.id}>
@@ -194,6 +196,9 @@ function Home({ onChoose, onOpen }: { onChoose: (mode: MatchMode) => void; onOpe
                   <span className="min-w-0 flex-1 truncate text-sm text-neutral-100">{r.members.length > 0 ? r.members.join(', ') : t('Nobody has joined yet')}</span>
                   {r.mode === 'phones' && <span className="font-mono text-xs tracking-widest text-neutral-500">{r.code}</span>}
                   <span className="shrink-0 text-xs text-neutral-500">{r.phase === 'done' ? t('Finished') : r.phase === 'lobby' ? t('Waiting for people') : t('In progress')}</span>
+                  <span aria-hidden="true" className="shrink-0 text-neutral-500">
+                    <ChevronRightIcon />
+                  </span>
                 </button>
               </li>
             ))}
@@ -271,8 +276,9 @@ function Setup({ mode, onBack, onOpen }: { mode: MatchMode; onBack: () => void; 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <button type="button" className="btn-ghost !px-3 text-sm" onClick={onBack}>
-          ← {t('Back')}
+        <button type="button" className="btn-ghost -ml-3 text-neutral-400 [&>svg]:h-4 [&>svg]:w-4" onClick={onBack}>
+          <BackIcon />
+          {t('Back')}
         </button>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">{t('What do you feel like?')}</h2>
         <p className="mt-1 text-sm text-neutral-400">{mode === 'phones' ? t('Choose the kind of films. Next, everybody joins with their phone.') : t('Choose the kind of films, and start swiping.')}</p>
@@ -314,10 +320,13 @@ function Setup({ mode, onBack, onOpen }: { mode: MatchMode; onBack: () => void; 
         ))}
       </Choice>
 
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-      <button type="button" className="btn-primary w-full sm:w-auto" disabled={busy} onClick={() => void start()}>
-        {busy ? t('Working…') : mode === 'phones' ? t('Open the lobby') : t('Start swiping')}
-      </button>
+      {error && <p role="alert" className="alert-error">{error}</p>}
+      {/* Always in reach: with a library's twenty genres the end of the page is a long way down. */}
+      <div className="sticky bottom-[calc(1rem+var(--nav-h)+var(--bottom-inset))] z-10">
+        <button type="button" className="btn-primary w-full py-3 shadow-[0_14px_40px_-8px_rgba(0,0,0,0.95)] sm:w-auto sm:px-8" disabled={busy} onClick={() => void start()}>
+          {busy ? t('Working…') : mode === 'phones' ? t('Open the lobby') : t('Start swiping')}
+        </button>
+      </div>
     </div>
   )
 }
@@ -340,7 +349,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={`rounded-full border px-4 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${on ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/20 text-white' : 'border-white/12 text-neutral-300 hover:border-white/30 hover:text-white'}`}
+      className="choice"
     >
       {children}
     </button>

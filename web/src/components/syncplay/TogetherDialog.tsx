@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { PeopleIcon } from '../icons'
+import { CloseIcon, PeopleIcon } from '../icons'
 import { useSyncPlay } from './SyncPlayProvider'
 import { t } from '../../i18n'
 
@@ -85,7 +85,7 @@ function TogetherDialog({ open, onClose, userName }: { open: boolean; onClose: (
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-semibold tracking-tight text-white">{group ? t('Watching together') : t('Watch together')}</h2>
           <button type="button" className="btn-ghost -mr-2 -mt-1 px-2" aria-label={t('Close')} onClick={() => dialog.current?.close()}>
-            ✕
+            <CloseIcon />
           </button>
         </div>
 

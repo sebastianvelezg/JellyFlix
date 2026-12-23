@@ -2,6 +2,7 @@ import type { MatchCard, MatchCreateRequest, MatchFilters, MatchLength, MatchOpt
 import { transaction, type Db } from '../../db/db.ts'
 import { HttpError, type AuthUser } from '../../http/router.ts'
 import type { JellyfinClient } from '../../jellyfin/client.ts'
+import { genreNames } from '../../jellyfin/genres.ts'
 import { newId, newRoomCode, seededRandom, hashSeed, shuffled } from '../../util.ts'
 import { addMember, advance, endWithoutAgreement, hasFinalists, newRoom, pick, removeMember, restart, RuleError, startRound, startSwiping, viewFor, vote, type RoomData } from './machine.ts'
 
@@ -154,8 +155,10 @@ export function createMatchService(db: Db, jellyfin: JellyfinClient): MatchServi
       genres: filters.genre ? [filters.genre] : undefined,
       years: filters.decade ? yearsOf(filters.decade) : undefined,
       fields: ['Genres', 'Overview'],
-      // The length is looked at here, not by Jellyfin, so more are asked for when it narrows the choice.
-      limit: filters.length || filters.series ? 300 : Math.max(60, count * 6),
+      // The length is looked at here, not by Jellyfin, so more are asked for when it narrows the choice. The titles already dealt come back
+      // too (Jellyfin cannot leave them out), so there must be room for all of them besides: otherwise, late in a Match, the answer could
+      // be made of nothing else and the room would be told there are no more films.
+      limit: (filters.length || filters.series ? 300 : Math.max(60, count * 6)) + exclude.length,
     })
     const skip = new Set(exclude)
     let cards = (answer.Items ?? [])
@@ -281,8 +284,7 @@ export function createMatchService(db: Db, jellyfin: JellyfinClient): MatchServi
 
   return {
     async options(user) {
-      const filters = await jellyfin.get<{ Genres?: string[] }>('/Items/Filters', user.token, { userId: user.id, includeItemTypes: ['Movie', 'Series'] })
-      return { genres: [...new Set(filters.Genres ?? [])].sort((a, b) => a.localeCompare(b)) }
+      return { genres: await genreNames(jellyfin, user) }
     },
 
     async create(user, request, now) {

@@ -60,6 +60,10 @@ object Palette {
     val TextSoft = Color(0xFFDDDDDD)
     /** Text and icons that report a failure. */
     val Error = Color(0xFFFFB4B4)
+    /** What [Error] text sits on when it has a panel of its own. */
+    val ErrorFill = Color(0xFF2A1215)
+    /** "LIVE", under white letters. */
+    val Live = Color(0xFFDC2626)
     /** A thin line or a faint fill on a dark surface. */
     val Line = Color(0x33FFFFFF)
     /** Darkens a picture under text (a badge, a progress track) or the screen under a dialog. */
@@ -148,6 +152,8 @@ object Space {
 /** How a focused card looks, the same in every row and grid: a little larger (not when animations are off), with a white ring. */
 object CardFocus {
     val Scale get() = if (Motion.reduced) 1f else 1.08f
+    /** The same growth in points for a card several times wider than a poster, which at [Scale] would run into its neighbours. */
+    val WideScale get() = if (Motion.reduced) 1f else 1.03f
     val Ring = 3.dp
     val RingColor = Color.White
 }

@@ -33,7 +33,7 @@ data class SeerrTitle(
 
 data class SeerrSeason(val number: Int, val name: String, val episodes: Int?, val status: String)
 
-data class SeerrDetail(val title: SeerrTitle, val tagline: String?, val seasons: List<SeerrSeason>)
+data class SeerrDetail(val title: SeerrTitle, val tagline: String?, val seasons: List<SeerrSeason>, val backdropPath: String? = null)
 
 data class SeerrQuota(val limit: Int?, val days: Int?, val used: Int, val remaining: Int?, val restricted: Boolean)
 
@@ -68,6 +68,9 @@ fun safePosterPath(path: String?): String? = path?.takeIf { Regex("^/[A-Za-z0-9.
 /** The address of a poster on TMDb's picture server, or null. */
 fun seerrPosterUrl(path: String?): String? = safePosterPath(path)?.let { "https://image.tmdb.org/t/p/w342$it" }
 
+/** The address of a wide picture on TMDb's picture server, or null. */
+fun seerrBackdropUrl(path: String?): String? = safePosterPath(path)?.let { "https://image.tmdb.org/t/p/w1280$it" }
+
 /** A Jellyfin id as the container sends it (letters, digits, dashes); anything else is dropped. */
 private fun safeJellyfinId(id: String?): String? = id?.takeIf { Regex("^[A-Za-z0-9-]{4,64}$").matches(it) }
 
@@ -97,7 +100,7 @@ fun parseSeerrDetail(o: JSONObject): SeerrDetail? {
             SeerrSeason(n, s.optString("name"), s.number("episodes"), s.text("status") ?: "none")
         }
     } ?: emptyList()
-    return SeerrDetail(title, o.text("tagline"), seasons)
+    return SeerrDetail(title, o.text("tagline"), seasons, safePosterPath(o.text("backdropPath")))
 }
 
 private fun parseQuota(o: JSONObject?): SeerrQuota? = o?.let {

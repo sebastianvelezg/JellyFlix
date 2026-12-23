@@ -379,6 +379,8 @@ export interface SeerrSeason {
 
 export interface SeerrDetail extends SeerrTitle {
   tagline?: string
+  /** A TMDb picture path like `posterPath`, of a wide picture to stand behind the page. */
+  backdropPath?: string
   /** Series only; the specials (season 0) are left out. */
   seasons?: SeerrSeason[]
 }

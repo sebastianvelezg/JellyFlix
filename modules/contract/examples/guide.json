@@ -1,0 +1,40 @@
+{
+  "serverTime": 1800000000,
+  "from": 1800000000,
+  "to": 1800014400,
+  "channels": [
+    {
+      "id": "758aa73b9fbf41ccaa9cd372e2a656ee",
+      "number": 7,
+      "name": "Comedy",
+      "color": "#e5484d",
+      "favorite": false,
+      "programs": [
+        {
+          "start": 1800000000,
+          "end": 1800006600,
+          "itemId": "m14",
+          "title": "Film 14",
+          "type": "Movie",
+          "runtime": 6600
+        },
+        {
+          "start": 1800006600,
+          "end": 1800012600,
+          "itemId": "m23",
+          "title": "Film 23",
+          "type": "Movie",
+          "runtime": 6000
+        },
+        {
+          "start": 1800012600,
+          "end": 1800018000,
+          "itemId": "m17",
+          "title": "Film 17",
+          "type": "Movie",
+          "runtime": 5400
+        }
+      ]
+    }
+  ]
+}

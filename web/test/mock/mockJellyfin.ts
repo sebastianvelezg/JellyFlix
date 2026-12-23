@@ -921,9 +921,11 @@ export async function startMockJellyfin(options: MockOptions = {}): Promise<Mock
   const sessionById = (id: string) => [...sessions.values()].find((s) => s.id === id)
   const sessionByDeviceId = (id: string) => [...sessions.values()].find((s) => s.deviceId === id)
   const nowPlayingItem = (id: string) => {
-    const dto = dtoFor(id, user, opts) as { Name?: string; SeriesName?: string; RunTimeTicks?: number } | undefined
+    const dto = dtoFor(id, user, opts) as { Name?: string; SeriesName?: string; RunTimeTicks?: number; Type?: string; ImageTags?: Record<string, string> } | undefined
     return {
       Id: id,
+      Type: dto?.Type,
+      ImageTags: dto?.ImageTags,
       Name: dto?.Name ?? id,
       SeriesName: dto?.SeriesName,
       RunTimeTicks: dto?.RunTimeTicks ?? DURATION_SECONDS * TICKS,
@@ -1186,6 +1188,7 @@ export async function startMockJellyfin(options: MockOptions = {}): Promise<Mock
             DeviceName: s.deviceName,
             Client: s.client,
             SupportsRemoteControl: s.peer !== undefined,
+            SupportedCommands: ['DisplayMessage', 'SetVolume', 'Mute', 'Unmute', 'ToggleMute'],
             PlayableMediaTypes: ['Video', 'Audio'],
             ...(s.itemId
               ? {
@@ -1206,6 +1209,16 @@ export async function startMockJellyfin(options: MockOptions = {}): Promise<Mock
       const b = (body ?? {}) as { Text?: string }
       if (!b.Text) return void res.writeHead(400).end()
       adminLog.push(`message ${sendMessage[1]} ${b.Text}`)
+      return void res.writeHead(204).end()
+    }
+    const general = /^\/Sessions\/([^/]+)\/Command$/.exec(path)
+    if (general && req.method === 'POST') {
+      if (!needAuth()) return
+      const b = (body ?? {}) as { Name?: string; Arguments?: Record<string, string> }
+      const peer = sessionById(general[1] as string)?.peer
+      if (!peer) return void res.writeHead(404).end()
+      remoteLog.push(`${general[1]} ${b.Name} ${Object.values(b.Arguments ?? {}).join(' ')}`.trim())
+      peer.send(JSON.stringify({ MessageType: 'GeneralCommand', Data: { Name: b.Name, Arguments: b.Arguments } }))
       return void res.writeHead(204).end()
     }
     const remote = /^\/Sessions\/([^/]+)\/Playing(?:\/([A-Za-z]+))?$/.exec(path)

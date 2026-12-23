@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isAdministrator, type ServerPlugin, type ServerTask, type Session, type SupportedPluginKind } from '../core'
 import { findPlugin, getPlugins, getTasks, startTask, stopTask, tasksOf } from '../core/extra'
-import { t } from '../i18n'
+import { getLocale, t } from '../i18n'
 
 /** What each supported plugin gives the apps, and what its tasks do to the server, in plain words. */
 const KINDS: ReadonlyArray<{ kind: SupportedPluginKind; title: string; gives: string; warns: string }> = [
@@ -192,7 +192,7 @@ function TaskRow({ session, task, warns, onChanged }: { session: Session; task: 
 
   const last =
     task.lastResult && task.lastEnd
-      ? t('Last run: {result}, {date}', { result: resultLabel(task.lastResult), date: task.lastEnd.toLocaleString() })
+      ? t('Last run: {result}, {date}', { result: resultLabel(task.lastResult), date: task.lastEnd.toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) })
       : t('Never run')
   return (
     <div className="space-y-2">

@@ -29,9 +29,14 @@ data class ModuleProgram(
     val runtime: Long,
     /** This account may not see the title: the container sends no id and no name for it. Nothing can be played for it. */
     val unavailable: Boolean = false,
+    /** An episode, whose own picture is a frame of it; anything else is a film, with a poster and a backdrop. */
+    val isEpisode: Boolean = false,
+    val seriesId: String? = null,
 ) {
     /** The Jellyfin item that is played for it. */
     val itemUuid: UUID get() = uuidOfHex(itemId)
+
+    fun toEpg(): EpgProgram = EpgProgram(id = "$start", start = start, end = end, title = title, note = subtitle, unavailable = unavailable)
 }
 
 /** A retro TV channel as the list shows it: what is on and what comes next. */
@@ -56,6 +61,14 @@ data class ChannelWindow(
     val programs: List<ModuleProgram>,
     val currentIndex: Int,
 )
+
+/** A channel's line of the guide: everything it shows between two moments. */
+data class GuideChannel(val id: String, val number: Int, val name: String, val color: Int, val programs: List<ModuleProgram>) {
+    fun toRow(): EpgRow = EpgRow(id, programs.map { it.toEpg() })
+}
+
+/** The guide of every channel, from [from] to [to]. */
+data class ChannelsGuide(val from: Long, val to: Long, val channels: List<GuideChannel>)
 
 /** What a Match may be limited to. Nothing set means any film the host has not watched. */
 data class MatchFilters(
@@ -126,7 +139,12 @@ data class MatchRoom(
     val isDone: Boolean get() = phase == "done"
 }
 
-data class MatchRoomSummary(val id: String, val code: String, val mode: String, val phase: String, val members: List<String>)
+data class MatchRoomSummary(val id: String, val code: String, val mode: String, val phase: String, val members: List<String>) {
+    val onSofa: Boolean get() = mode != "phones"
+
+    /** Whether this TV can go on with it: it is not over and, on one device, it is a game for several (a Match for one was made on the web). */
+    val canResume: Boolean get() = phase != "done" && (!onSofa || members.size >= 2)
+}
 
 // ---- Reading what the container says --------------------------------------------------------------------------------
 
@@ -152,6 +170,8 @@ fun parseProgram(o: JSONObject): ModuleProgram = ModuleProgram(
     subtitle = o.optStringOrNull("subtitle"),
     runtime = o.optLong("runtime"),
     unavailable = o.optBoolean("unavailable", false),
+    isEpisode = o.optString("type") == "Episode",
+    seriesId = o.optStringOrNull("seriesId"),
 )
 
 fun parseChannels(array: JSONArray): List<ModuleChannel> = (0 until array.length()).map { i ->
@@ -180,6 +200,23 @@ fun parseWindow(o: JSONObject): ChannelWindow {
         currentIndex = o.optInt("currentIndex", -1),
     )
 }
+
+fun parseGuide(o: JSONObject): ChannelsGuide = ChannelsGuide(
+    from = o.getLong("from"),
+    to = o.getLong("to"),
+    channels = o.getJSONArray("channels").let { a ->
+        (0 until a.length()).map { i ->
+            val c = a.getJSONObject(i)
+            GuideChannel(
+                id = c.getString("id"),
+                number = c.getInt("number"),
+                name = c.getString("name"),
+                color = parseColor(c.optString("color")),
+                programs = c.getJSONArray("programs").let { p -> (0 until p.length()).map { parseProgram(p.getJSONObject(it)) } },
+            )
+        }
+    },
+)
 
 private fun parseFilters(o: JSONObject?): MatchFilters = if (o == null) MatchFilters() else MatchFilters(
     genre = o.optStringOrNull("genre"),
@@ -358,6 +395,8 @@ class ModulesClient(
         val at = if (atSeconds != null) "&at=$atSeconds" else ""
         return parseWindow(getObject("/v1/channels/$channelId/window?before=$before&after=$after$at"))
     }
+    /** Every channel's programs between two moments (seconds since the epoch). */
+    suspend fun guide(from: Long, to: Long): ChannelsGuide = parseGuide(getObject("/v1/guide?from=$from&to=$to"))
 
     // Match
     suspend fun matchOptions(): List<String> = getObject("/v1/match/options").getJSONArray("genres").let { a -> (0 until a.length()).map { a.getString(it) } }

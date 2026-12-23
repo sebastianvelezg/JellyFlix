@@ -66,4 +66,24 @@ class ContractExamplesTest {
         assertFalse(rooms.isEmpty())
         assertTrue(rooms.all { it.id.isNotBlank() && it.code.isNotBlank() && it.phase.isNotBlank() })
     }
+
+    @Test
+    fun `the guide of all the channels is read, and draws a line without holes`() {
+        val guide = parseGuide(JSONObject(example("guide")))
+        assertTrue(guide.to > guide.from)
+        assertTrue(guide.channels.isNotEmpty())
+        val cells = epgCells(guide.channels.first().programs.map { EpgProgram(it.itemId, it.start, it.end, it.title) }, guide.from, guide.to)
+        assertEquals(guide.from, cells.first().start)
+        assertEquals(guide.to, cells.last().end)
+        assertTrue(cells.all { it.program != null })
+    }
+
+    @Test
+    fun `a Match can be gone on with unless it is over, or was made for one person on one device`() {
+        val room = MatchRoomSummary("r", "ABC", "couch", "swipe", listOf("Ana", "Luis"))
+        assertTrue(room.canResume)
+        assertFalse(room.copy(phase = "done").canResume)
+        assertFalse(room.copy(members = listOf("Ana")).canResume)
+        assertTrue(room.copy(mode = "phones", members = listOf("Ana")).canResume)
+    }
 }

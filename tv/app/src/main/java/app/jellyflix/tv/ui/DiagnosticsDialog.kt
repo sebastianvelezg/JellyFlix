@@ -87,13 +87,13 @@ fun DiagnosticsDialog(vm: AppViewModel, onClose: () -> Unit) {
         val first = remember { FocusRequester() }
         val state = rememberLazyListState()
         LaunchedEffect(Unit) { first.requestFocusSoon() }
-        Box(Modifier.fillMaxSize().background(Color(0xE6000000)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Palette.ScrimStrong), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.width(900.dp).clip(Corners.Panel).background(Palette.Surface2).padding(24.dp),
+                Modifier.width(820.dp).clip(Corners.Panel).background(Palette.Surface2).padding(Space.XL),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.settings_diagnostics), fontSize = TypeSize.Title, fontWeight = FontWeight.Bold, color = Color.White)
-                LazyColumn(state = state, modifier = Modifier.heightIn(max = 520.dp)) {
+                LazyColumn(state = state, modifier = Modifier.heightIn(max = 350.dp)) {
                     itemsIndexed(lines) { index, line ->
                         // Each line can take the focus, so the remote scrolls the list by moving through it.
                         Surface(
@@ -106,12 +106,14 @@ fun DiagnosticsDialog(vm: AppViewModel, onClose: () -> Unit) {
                                 focusedContainerColor = Palette.Line,
                                 focusedContentColor = Color.White,
                             ),
+                            // Not grown, as cards are: a line as wide as the list would be cut at its sides.
+                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                         ) {
                             Text(line.ifEmpty { " " }, fontSize = TypeSize.Body, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                         }
                     }
                 }
-                Pill(stringResource(R.string.player_close), onClick = onClose)
+                TvButton(stringResource(R.string.player_close), onClick = onClose)
             }
         }
     }

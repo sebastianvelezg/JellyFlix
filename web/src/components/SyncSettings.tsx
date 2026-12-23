@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ActivationPreview } from '../platform/web/sync'
 import { SYNC_SECTIONS, type Session, type SyncSectionName } from '../core'
-import { getLanguage, t, tr } from '../i18n'
+import { getLocale, t, tr } from '../i18n'
 import { disableSync, enableSync, previewActivation, runSync, useSyncStatus } from '../platform/web/sync'
 import { Card, Toggle } from './SettingsParts'
 
@@ -46,7 +46,7 @@ export function SyncSettings({ session }: { session: Session }) {
   }
 
   const report = status.report
-  const when = (ms: number) => new Date(ms).toLocaleString(getLanguage(), { dateStyle: 'medium', timeStyle: 'short' })
+  const when = (ms: number) => new Date(ms).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
 
   return (
     <Card

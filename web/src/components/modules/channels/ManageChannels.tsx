@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react'
 import { listChannels, rebuildChannel, refreshChannel, setChannelEnabled, type ChannelSummary } from '../../../core/modules'
-import { t } from '../../../i18n'
+import { getLocale, t } from '../../../i18n'
 import { errorText, useAsync } from '../../useAsync'
 import { StateMessage } from '../../StateMessage'
 import { useModulesClient } from '../ModulesProvider'
 import { ChannelLogo } from './ChannelBits'
 
-const when = (seconds: number | null): string => (seconds ? new Date(seconds * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : t('never'))
+const when = (seconds: number | null): string => (seconds ? new Date(seconds * 1000).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : t('never'))
 
 /**
  * Where the administrator sets the channels up: make them (quick channels, a new one), and for each existing one turn it on or off,
@@ -51,7 +51,7 @@ export function ManageChannels({ version, onQuick, onNew, onEdit, onChanged }: {
         </button>
       </div>
       {notice && (
-        <p role="status" className="rounded-xl border border-white/10 bg-white/[.04] px-4 py-2 text-sm text-neutral-300">
+        <p role="status" className="alert-info">
           {notice}
         </p>
       )}
@@ -78,7 +78,7 @@ export function ManageChannels({ version, onQuick, onNew, onEdit, onChanged }: {
 }
 
 function ChannelRow({ channel: c, busy, onEdit, onToggle, onRefresh, onRebuild }: { channel: ChannelSummary; busy: boolean; onEdit: () => void; onToggle: (on: boolean) => void; onRefresh: () => void; onRebuild: () => void }) {
-  const chip = 'rounded-full border border-white/10 bg-white/[.05] px-2 py-0.5 text-[11px] text-neutral-300'
+  const chip = 'rounded-full border border-white/10 bg-white/[.05] px-2.5 py-0.5 text-xs text-neutral-300'
   return (
     <li className={`overflow-hidden rounded-2xl border border-white/10 bg-white/[.04] transition ${c.enabled ? '' : 'opacity-70'}`}>
       <div className="flex flex-wrap items-center gap-4 p-4" style={{ background: `linear-gradient(100deg, color-mix(in srgb, ${c.color} 22%, transparent), transparent 55%)` }}>
@@ -111,16 +111,16 @@ function ChannelRow({ channel: c, busy, onEdit, onToggle, onRefresh, onRebuild }
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-4 py-3">
-        <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" disabled={busy} onClick={onEdit} aria-label={t('Edit channel {name}', { name: c.name })}>
+        <button type="button" className="btn-ghost" disabled={busy} onClick={onEdit} aria-label={t('Edit channel {name}', { name: c.name })}>
           {t('Edit')}
         </button>
-        <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" disabled={busy} onClick={onRefresh} aria-label={`${t('Read titles again')}: ${c.name}`}>
+        <button type="button" className="btn-ghost" disabled={busy} onClick={onRefresh} aria-label={`${t('Read titles again')}: ${c.name}`}>
           {t('Read titles again')}
         </button>
-        <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" disabled={busy} onClick={onRebuild} aria-label={`${t('Make the schedule again')}: ${c.name}`}>
+        <button type="button" className="btn-ghost" disabled={busy} onClick={onRebuild} aria-label={`${t('Make the schedule again')}: ${c.name}`}>
           {t('Make the schedule again')}
         </button>
-        <span className="ml-auto text-[11px] text-neutral-500">{t('read {when}', { when: when(c.poolRefreshedAt) })}</span>
+        <span className="ml-auto text-xs text-neutral-500">{t('read {when}', { when: when(c.poolRefreshedAt) })}</span>
       </div>
     </li>
   )

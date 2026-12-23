@@ -11,10 +11,11 @@ import app.jellyflix.tv.data.PlaybackPlan
 import app.jellyflix.tv.data.Session
 import app.jellyflix.tv.data.SessionStore
 import app.jellyflix.tv.data.TvChannel
+import app.jellyflix.tv.data.halfHourOf
 import app.jellyflix.tv.data.neighbourChannel
-import app.jellyflix.tv.data.nextProgram
 import app.jellyflix.tv.data.splitChannelName
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,6 +35,7 @@ class LiveTvController(
     private val play: (MediaItem) -> Unit,
     private val fail: (Exception) -> Unit,
     private val ioContext: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** What the Live TV screens draw. */
     val state = LiveTvState().also { it.category = ChannelCategory.of(store.liveCategory) }
@@ -56,7 +58,7 @@ class LiveTvController(
         lastChannel = null
     }
 
-    /** Reads the next page of channels (from the start when [restart] is set), then what comes after each one's current programme. */
+    /** Reads the next page of channels (from the start when [restart] is set), and with the guide open what they show. */
     fun load(restart: Boolean = false) {
         val s = session() ?: return
         if (restart) state.reset()
@@ -71,7 +73,7 @@ class LiveTvController(
                 state.channels.addAll(page.items)
                 page.total?.let { state.total = it }
                 state.loaded = true
-                refreshUpNext(page.items)
+                if (state.guide) loadGuide()
             } catch (e: Exception) {
                 fail(e)
             } finally {
@@ -81,12 +83,32 @@ class LiveTvController(
         }
     }
 
-    private fun refreshUpNext(channels: List<TvChannel>) {
+    /**
+     * What every channel read so far shows in the hours of the guide. Asked only while the guide is open, once for each channel, and all
+     * over again when the guide moves on to the next half hour (what it had stays until the new hours are there).
+     */
+    fun loadGuide() {
         val s = session() ?: return
+        val from = halfHourOf(clock() / 1000)
+        if (from != state.guideFrom) {
+            state.guideFrom = from
+            state.guideAsked.clear()
+        }
+        val missing = state.channels.map { it.id }.filter { it !in state.guideAsked }
+        if (missing.isEmpty()) return
+        state.guideAsked += missing
+        val generation = state.generation
         launch {
-            val now = System.currentTimeMillis()
-            val found = runCatching { io { repo.programs(s, channels.map { it.id }, now, now + 3 * 3_600_000L) } }.getOrDefault(emptyMap())
-            state.upNext = state.upNext + found.mapNotNull { (id, programs) -> nextProgram(programs, now)?.let { id to it } }
+            val found = try {
+                io { repo.programs(s, missing, from * 1000, (from + GUIDE_SECONDS) * 1000) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Left for the next look (the page looks again every half minute): the channels can be watched all the same.
+                if (generation == state.generation) state.guideAsked -= missing.toSet()
+                return@launch
+            }
+            if (generation == state.generation) state.programs = state.programs + missing.associateWith { found[it].orEmpty() }
         }
     }
 
@@ -149,5 +171,7 @@ class LiveTvController(
 
     companion object {
         const val LIVE_PAGE = 60
+        /** How much of the evening the guide holds. */
+        const val GUIDE_SECONDS = 6 * 3600L
     }
 }

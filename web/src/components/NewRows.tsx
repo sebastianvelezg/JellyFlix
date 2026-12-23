@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { episodeCode, getAddedSince, getUpcomingEpisodes, wideImageUrl, type Movie, type Session, type UpcomingEpisode } from '../core'
-import { t } from '../i18n'
+import { getLocale, t } from '../i18n'
 import { previousVisit } from '../platform/web/lastVisit'
 import { Img } from './Img'
 import { frame, RowCard } from './MovieCard'
@@ -43,7 +43,7 @@ export function airsText(airsAt: number | undefined, now = Date.now()): string {
   if (days <= 0) return t('Today')
   if (days === 1) return t('Tomorrow')
   if (days < 7) return t('In {count} days', { count: days })
-  return new Date(airsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  return new Date(airsAt).toLocaleDateString(getLocale(), { day: 'numeric', month: 'short' })
 }
 
 function UpcomingCard({ session, episode, onOpen }: { session: Session; episode: UpcomingEpisode; onOpen: (seriesId: string) => void }) {

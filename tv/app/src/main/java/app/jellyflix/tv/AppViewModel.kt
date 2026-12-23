@@ -88,6 +88,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.sync.Mutex
@@ -1038,9 +1039,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return newest.filter { it.backdropUrl != null }.take(8)
     }
 
-    private companion object {
-    }
-
     fun libraryOf(tab: Tab): LibraryState? = when (tab) {
         Tab.Movies -> movies
         Tab.Series -> series
@@ -1076,6 +1074,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@launchSafe
             }
             libs = l
+            playPendingLink()
             homeLoaded = true
             if (firstLoad) {
                 launchSafe {
@@ -1201,9 +1200,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A card chosen on the TV's own home screen before an account was open: it plays as soon as one is (and its limits are known). */
+    private var pendingLink: UUID? = null
+
     /** A card of the Google TV home screen row: plays that title, where it was left. */
     fun playFromLink(id: UUID) {
+        pendingLink = id
+        if (session != null && libs != null) playPendingLink()
+    }
+
+    private fun playPendingLink() {
         val s = session ?: return
+        val id = pendingLink ?: return
+        pendingLink = null
         launchSafe {
             val item = io { repo.details(s, id) }
             play(item)
@@ -1355,13 +1364,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         searchJob = launchSafe {
             delay(350) // wait for the typing to pause
-            results = try {
-                io { repo.search(s, text.trim()) }
-            } catch (e: Exception) {
-                emptyList()
+            val term = text.trim()
+            if (libs?.music?.isNotEmpty() == true) launch {
+                val found = runCatching { io { repo.searchMusic(s, term) } }.getOrDefault(emptyList<Album>() to emptyList())
+                // Another letter was typed meanwhile: what came of this search is no longer wanted.
+                ensureActive()
+                musicResults = found
             }
-            if (libs?.music?.isNotEmpty() == true) {
-                musicResults = runCatching { io { repo.searchMusic(s, text.trim()) } }.getOrDefault(emptyList<Album>() to emptyList())
+            try {
+                results = io { repo.search(s, term) }
+            } catch (e: Exception) {
+                fail(e)
+                results = emptyList()
             }
         }
     }
@@ -1604,21 +1618,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /** Back inside a dialog: up one level, or away. */
-    fun closeDialog() {
-        dialog = dialog?.parent
-    }
+    fun closeDialog() = showDialog(dialog?.parent)
 
     fun showDialog(spec: DialogSpec?) {
         dialog = spec
     }
 
-    /** A short confirmation over the screen ("Added to Watch later"); it goes away by itself. */
-    /** The video could not go on: the player is left and the reason is shown over the screen that follows. */
-    fun playbackFailed() {
+    /** The video could not go on, or never [started]: the player is left and the reason is shown over the screen that follows. */
+    fun playbackFailed(started: Boolean) {
         back()
-        errorRes = R.string.error_play_lost
+        errorRes = if (started) R.string.error_play_lost else R.string.error_play_unopened
     }
 
+    /** A short confirmation over the screen ("Added to Watch later"); it goes away by itself. */
     var notice by mutableStateOf<String?>(null)
         private set
 
@@ -1692,7 +1704,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             for (i in lib.items.indices) if (lib.items[i].id == id) lib.items[i] = change(lib.items[i])
         }
         for (page in pages) {
-            if (page is Page.Detail && page.state.full.id == id) page.state.full = change(page.state.full)
+            if (page is Page.Detail) {
+                if (page.state.full.id == id) page.state.full = change(page.state.full)
+                page.state.episodes = page.state.episodes?.p()
+            }
             if (page is Page.VideoPlaylist) page.state.entries = page.state.entries?.map { if (it.item.id == id) it.copy(item = change(it.item)) else it }
         }
     }
@@ -1784,24 +1799,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         dialog = DialogSpec(message, listOf(DialogChoice(str(R.string.hidden_undo)) { undo() }, DialogChoice(str(R.string.hidden_keep)) {}))
     }
 
-    private fun markPlayed(item: MediaItem, played: Boolean) {
-        val s = session ?: return
-        launchSafe {
-            io { repo.setPlayed(s, item.id, played) }
-            patch(item.id) { it.copy(played = played, progress = null, resumeMs = 0) }
-            notice = str(if (played) R.string.notice_marked_watched else R.string.notice_marked_unwatched, item.title)
-        }
-    }
+    private fun markPlayed(item: MediaItem, played: Boolean) = mark(item, { it.copy(played = played, progress = null, resumeMs = 0) }, after = {
+        notice = str(if (played) R.string.notice_marked_watched else R.string.notice_marked_unwatched, item.title)
+        refreshContinue()
+    }) { repo.setPlayed(it, item.id, played) }
 
-    private fun markFavorite(item: MediaItem, favorite: Boolean) {
-        val s = session ?: return
-        launchSafe {
-            io { repo.setFavorite(s, item.id, favorite) }
-            patch(item.id) { it.copy(favorite = favorite) }
-            notice = str(if (favorite) R.string.notice_favorited else R.string.notice_unfavorited, item.title)
-            refreshOrganised()
-        }
-    }
+    private fun markFavorite(item: MediaItem, favorite: Boolean) = mark(item, { it.copy(favorite = favorite) }, after = {
+        notice = str(if (favorite) R.string.notice_favorited else R.string.notice_unfavorited, item.title)
+        refreshOrganised()
+    }) { repo.setFavorite(it, item.id, favorite) }
 
     private fun addToWatchLater(item: MediaItem) {
         val s = session ?: return
@@ -2070,29 +2076,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun toggleWatched(state: DetailState) {
+    /**
+     * Marks the title of a page at once, there and on every card of it, and tells the server. When the server does not take it, the mark
+     * goes back to what it was and the failure is said: a mark that only looks saved is worse than none.
+     */
+    private fun mark(item: MediaItem, change: (MediaItem) -> MediaItem, after: () -> Unit, send: suspend (Session) -> Unit) {
         val s = session ?: return
+        patch(item.id, change)
+        launchSafe {
+            try {
+                io { send(s) }
+                after()
+            } catch (e: Exception) {
+                patch(item.id) { it.copy(played = item.played, progress = item.progress, resumeMs = item.resumeMs, favorite = item.favorite, likes = item.likes) }
+                fail(e)
+            }
+        }
+    }
+
+    fun toggleWatched(state: DetailState) {
         val item = state.full
         val played = !item.played
-        state.full = item.copy(played = played, progress = null, resumeMs = 0)
-        launchSafe { runCatching { io { repo.setPlayed(s, item.id, played) } } }
+        mark(item, { it.copy(played = played, progress = null, resumeMs = 0) }, after = {
+            // A series marks all its episodes with it.
+            if (item.kind == BaseItemKind.SERIES) state.episodes = state.episodes?.map { it.copy(played = played, progress = null, resumeMs = 0) }
+            refreshContinue()
+        }) { repo.setPlayed(it, item.id, played) }
     }
 
     fun toggleFavorite(state: DetailState) {
-        val s = session ?: return
         val item = state.full
-        val favorite = !item.favorite
-        state.full = item.copy(favorite = favorite)
-        launchSafe { runCatching { io { repo.setFavorite(s, item.id, favorite) } } }
+        mark(item, { it.copy(favorite = !item.favorite) }, after = ::refreshOrganised) { repo.setFavorite(it, item.id, !item.favorite) }
     }
 
     /** A thumb up or down; pressing the one already chosen takes it back. */
     fun rate(state: DetailState, likes: Boolean) {
-        val s = session ?: return
         val item = state.full
         val next = if (item.likes == likes) null else likes
-        state.full = item.copy(likes = next)
-        launchSafe { runCatching { io { repo.setRating(s, item.id, next) } } }
+        mark(item, { it.copy(likes = next) }, after = {}) { repo.setRating(it, item.id, next) }
     }
 
     // ---- Playback ---------------------------------------------------------------------------------------------
@@ -2442,7 +2463,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun reportStopped(plan: PlaybackPlan, positionMs: Long) {
         val s = session ?: return
         launchFor(s) {
-            io { repo.reportStopped(s, plan, positionMs) }
+            io { repo.reportStopped(s, plan, positionMs) }.also { modules.putBack(s, plan.item.id) }
             // Only the account that was watching refreshes its own row; if it was left meanwhile, the next one loads its own.
             if (session?.accessToken == s.accessToken) refreshContinue()
         }

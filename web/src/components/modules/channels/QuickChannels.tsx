@@ -56,11 +56,11 @@ export function QuickChannels({ onDone, onCancel }: { onDone: () => void; onCanc
       )}
       {state.status === 'ready' && (
         <>
-          <fieldset className="glass rounded-2xl p-4">
-            <legend className="px-1 text-sm font-semibold text-white">{t('Genres')}</legend>
-            <div className="flex flex-wrap gap-2">
+          <fieldset className="glass rounded-2xl p-5">
+            <legend className="float-left mb-3 w-full text-base font-semibold text-white">{t('Genres')}</legend>
+            <div className="clear-both flex flex-wrap gap-2">
               {state.data.genres.map((g) => (
-                <label key={g} className={`chip cursor-pointer ${genres.includes(g) ? 'chip-accent' : ''}`}>
+                <label key={g} className="choice">
                   <input type="checkbox" className="sr-only" checked={genres.includes(g)} onChange={() => toggle(genres, setGenres, g)} />
                   {g}
                 </label>
@@ -68,15 +68,15 @@ export function QuickChannels({ onDone, onCancel }: { onDone: () => void; onCanc
               {state.data.genres.length === 0 && <p className="text-sm text-neutral-500">{t('Jellyfin did not list any genres.')}</p>}
             </div>
             <label className="mt-4 flex items-center gap-2 text-sm text-neutral-300">
-              <input type="checkbox" checked={episodes} onChange={(e) => setEpisodes(e.target.checked)} />
+              <input type="checkbox" className="check" checked={episodes} onChange={(e) => setEpisodes(e.target.checked)} />
               {t('Include series episodes in the genre channels')}
             </label>
           </fieldset>
-          <fieldset className="glass rounded-2xl p-4">
-            <legend className="px-1 text-sm font-semibold text-white">{t('Collections')}</legend>
-            <div className="flex flex-wrap gap-2">
+          <fieldset className="glass rounded-2xl p-5">
+            <legend className="float-left mb-3 w-full text-base font-semibold text-white">{t('Collections')}</legend>
+            <div className="clear-both flex flex-wrap gap-2">
               {state.data.collections.map((c) => (
-                <label key={c.id} className={`chip cursor-pointer ${boxes.includes(c.id) ? 'chip-accent' : ''}`}>
+                <label key={c.id} className="choice">
                   <input type="checkbox" className="sr-only" checked={boxes.includes(c.id)} onChange={() => toggle(boxes, setBoxes, c.id)} />
                   {c.name}
                 </label>
@@ -86,7 +86,7 @@ export function QuickChannels({ onDone, onCancel }: { onDone: () => void; onCanc
           </fieldset>
         </>
       )}
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className="alert-error">{error}</p>}
       <div className="flex gap-2">
         <button type="button" className="btn-primary" disabled={busy || (genres.length === 0 && boxes.length === 0)} onClick={() => void make()}>
           {busy ? t('Making channels…') : t('Make {count} channels', { count: genres.length + boxes.length })}

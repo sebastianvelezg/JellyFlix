@@ -439,7 +439,7 @@ describe('series and anime', () => {
       expect(['s0001-ep-2-1', 's0001-ep-2-2', 's0001-ep-2-3'].every((id) => shows.user.played.has(id))).toBe(true),
     )
     expect(await page.findByRole('button', { name: 'Mark season unwatched' })).toBeInTheDocument()
-    expect(page.getByRole('tab', { name: 'Season 2' })).toHaveAttribute('aria-selected', 'true')
+    expect(page.getByRole('tab', { name: 'Season 2, Watched' })).toHaveAttribute('aria-selected', 'true')
     for (const id of ['s0001-ep-2-1', 's0001-ep-2-2', 's0001-ep-2-3']) shows.user.played.delete(id)
 
     await ui.click(page.getByRole('button', { name: 'Play S1 E1' }))

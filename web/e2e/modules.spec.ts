@@ -342,7 +342,7 @@ test('Seerr: search, see where each title stands, ask for a movie and for some s
     await expect(page.getByText('Requests left: 1 of 2 every 7 days.')).toBeVisible()
     await page.getByRole('button', { name: 'Request this movie' }).click()
     await expect.poll(() => seerr.requests.map((r) => r.body)).toEqual([{ mediaType: 'movie', mediaId: 604 }])
-    await page.getByRole('button', { name: '← Results' }).click()
+    await page.getByRole('button', { name: 'Results', exact: true }).click()
 
     // A series: the seasons that are not there are ticked, the one that is cannot be.
     await results.getByRole('button', { name: /^Breaking Bad Series 2008 Partly in your library$/ }).click()

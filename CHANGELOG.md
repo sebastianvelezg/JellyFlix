@@ -3,6 +3,33 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Jellyflix Web and Jellyflix TV are released together and share one version number.
 
+## [Unreleased]
+
+The new look reaches the parts 2.3.0 left out: Modules, Match, Retro TV and Seerr, on the TV and on the web, and the remote on the web.
+
+### Changed
+- **Retro TV on the TV** shows what is on every channel as pictures, or a guide by the hour. On the web, a channel's card shows a picture of what is on.
+- **Match on the TV** asks first how you will vote, with this remote or with your phones. The cards are larger, the last vote can be undone, and there is a way out when you cannot agree. On the web, the winner has a page of its own.
+- **The TV player** opens sound, subtitles, chapters, episodes and the channel guide in one panel at the side, and says so when a video takes long to start.
+- **The web**: Modules, Seerr, Wrapped, Library health and the bar that controls another device are redrawn with the same parts.
+- **The TV's side menu** is darker behind its icons and names, so a bright cover no longer hides them.
+- **The search of Settings on the TV** understands other words for a setting ("audio", "letters", "children").
+- A text field on the TV opens the keyboard when you press OK, not when you pass over it.
+
+### Fixed
+- **Leaving a Retro TV channel no longer leaves its film in *Continue watching*** (TV and web), and starting a program over keeps the place you had in that title.
+- **Going back from a page on the TV** returns to the card or button it was opened from, also at the end of a long row and in Search. Before, the row went back to its start and nothing was selected.
+- **Back closes the PIN screen** on the TV, and the remote can no longer reach what is under it.
+- **The bar that controls another device** no longer stays on "Starting…" after Stop or at the end of a title.
+- Opening the side menu in Music no longer loses your place.
+- A movie's line of facts on the TV no longer cuts the time it ends.
+- Channels made in one go each get a colour of their own.
+- A long Match no longer says there are no more films while there still are, and the list of genres is no longer empty with some versions of Jellyfin.
+- Dates, times and numbers on the web follow the language of the app, and Library health is fully translated.
+
+### Security
+- Development tools of the web app updated: no known vulnerabilities (nothing that reaches the published app was affected).
+
 ## [2.3.0] - 2026-12-18
 
 A new look for the TV app: it now feels like a TV app of its own, not the web page on a big screen. Nothing new to learn: the same sections, the same settings and the same things to do, drawn better. The web app and the modules container are unchanged.

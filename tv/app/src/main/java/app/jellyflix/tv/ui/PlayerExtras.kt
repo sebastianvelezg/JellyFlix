@@ -11,36 +11,22 @@ import android.util.Log
 import android.view.Display
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import app.jellyflix.tv.R
-import app.jellyflix.tv.data.Chapter
 import app.jellyflix.tv.data.DisplayModeInfo
 import app.jellyflix.tv.data.FrameRateMode
 import app.jellyflix.tv.data.PlaybackPlan
@@ -203,85 +189,5 @@ fun InfoOverlay(plan: PlaybackPlan, player: ExoPlayer, tick: Long, modifier: Mod
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         lines.forEach { Text(it, fontSize = TypeSize.Small, color = Palette.TextSoft) }
-    }
-}
-
-/** Chapter choices. Picking one jumps there. */
-@Composable
-fun ChaptersPanel(chapters: List<Chapter>, current: Chapter?, onChoose: (Chapter) -> Unit, onClose: () -> Unit) {
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(520.dp)
-                .fillMaxHeight()
-                .background(Palette.Surface.copy(alpha = 0.95f))
-                .verticalScroll(rememberScrollState())
-                .padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(stringResource(R.string.player_chapters), fontSize = TypeSize.Title, color = Color.White)
-            chapters.forEachIndexed { i, chapter ->
-                val isCurrent = chapter == current
-                Pill(
-                    text = (if (isCurrent) "✓ " else "") + formatTime(chapter.startMs) + "  " + chapterName(i, chapter),
-                    onClick = { onChoose(chapter) },
-                    selected = isCurrent,
-                    modifier = if (isCurrent || (current == null && i == 0)) Modifier.focusRequester(first) else Modifier,
-                )
-            }
-            Pill(stringResource(R.string.player_close), onClick = onClose, modifier = Modifier.padding(top = 16.dp))
-        }
-    }
-}
-
-/** A chapter's name, or "Chapter N" when the file gives none. */
-@Composable
-fun chapterName(index: Int, chapter: Chapter): String = chapter.name.ifBlank { stringResource(R.string.player_chapter, index + 1) }
-
-/** The sleep timer: off, a time, or the end of this title. Picking one sets it and closes the panel. */
-@Composable
-fun SleepPanel(current: app.jellyflix.tv.data.SleepTimer?, onChoose: (app.jellyflix.tv.data.SleepTimer?) -> Unit, onClose: () -> Unit) {
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(520.dp)
-                .fillMaxHeight()
-                .background(Palette.Surface.copy(alpha = 0.95f))
-                .verticalScroll(rememberScrollState())
-                .padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(stringResource(R.string.player_sleep), fontSize = TypeSize.Title, color = Color.White)
-            Pill(
-                text = (if (current == null) "✓ " else "") + stringResource(R.string.sleep_off),
-                onClick = { onChoose(null) },
-                selected = current == null,
-                modifier = Modifier.focusRequester(first),
-            )
-            val left = (current as? app.jellyflix.tv.data.SleepTimer.At)?.let { ((it.endsAt - System.currentTimeMillis()) / 60_000L).toInt() }
-            for (minutes in app.jellyflix.tv.data.SLEEP_MINUTES) {
-                // The choice that is on is the one nearest to what is left of the timer.
-                val on = left != null && left <= minutes && left > (app.jellyflix.tv.data.SLEEP_MINUTES.getOrNull(app.jellyflix.tv.data.SLEEP_MINUTES.indexOf(minutes) - 1) ?: 0)
-                Pill(
-                    text = (if (on) "✓ " else "") + stringResource(R.string.sleep_minutes, minutes),
-                    onClick = { onChoose(app.jellyflix.tv.data.sleepAfterMinutes(minutes, System.currentTimeMillis())) },
-                    selected = on,
-                )
-            }
-            val atEnd = current is app.jellyflix.tv.data.SleepTimer.EpisodeEnd
-            Pill(
-                text = (if (atEnd) "✓ " else "") + stringResource(R.string.sleep_episode_end),
-                onClick = { onChoose(app.jellyflix.tv.data.SleepTimer.EpisodeEnd) },
-                selected = atEnd,
-            )
-            Text(stringResource(R.string.sleep_note), fontSize = TypeSize.Small, color = Palette.TextDim)
-            Pill(stringResource(R.string.player_close), onClick = onClose, modifier = Modifier.padding(top = 16.dp))
-        }
     }
 }

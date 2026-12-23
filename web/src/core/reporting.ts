@@ -44,6 +44,17 @@ export function buildReportBody(
   }
 }
 
+/** The stop reports the server has not answered yet, by title. */
+const stopping = new Map<string, Promise<void>>()
+
+/**
+ * Resolves once the server has answered the last stop report of this title (at once when none is on its way). It can take the server
+ * seconds to note where a title stopped; whoever writes that place too has to wait for it, or is written over.
+ */
+export async function stopReported(itemId: string): Promise<void> {
+  await stopping.get(itemId)
+}
+
 /**
  * Reports playback to Jellyfin: start (`POST /Sessions/Playing`), periodic progress
  * (`/Sessions/Playing/Progress`) and stop (`/Sessions/Playing/Stopped`). The server uses
@@ -95,11 +106,15 @@ export class PlaybackReporter {
   async stop(state: PlayerState): Promise<void> {
     if (this.stopped) return
     this.stopped = true
-    await this.send(() =>
+    const { itemId } = this.plan
+    const sent = this.send(() =>
       getSessionApi(this.session.api).reportPlaybackStopped({
         playbackStopInfo: buildReportBody(this.plan, state, this.selection),
       }),
     )
+    stopping.set(itemId, sent)
+    await sent
+    if (stopping.get(itemId) === sent) stopping.delete(itemId)
   }
 
   /**

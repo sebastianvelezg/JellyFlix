@@ -15,7 +15,7 @@ import { useAppearance } from '../../platform/web/appearance'
 import { useCoverPalette } from '../../platform/web/coverPalette'
 import type { CoverPalette } from '../../theme/coverColors'
 import { themeVariables, type ThemeChoice } from '../../theme/themes'
-import { getLanguage, t } from '../../i18n'
+import { getLocale, t } from '../../i18n'
 
 /**
  * The bar at the bottom of every page while there is music queued: what is playing, the transport
@@ -552,7 +552,7 @@ function SleepTimer() {
   const value = sleep === null ? 'off' : sleep.kind === 'track' ? 'track' : 'active'
   const pausesAt =
     sleep?.kind === 'minutes'
-      ? new Date(sleep.endsAt).toLocaleTimeString(getLanguage(), {
+      ? new Date(sleep.endsAt).toLocaleTimeString(getLocale(), {
           hour: 'numeric',
           minute: '2-digit',
         })

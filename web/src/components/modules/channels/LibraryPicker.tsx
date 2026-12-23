@@ -184,7 +184,7 @@ export function LibraryPicker({ session, sources, onChange, onClose }: { session
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1.5" role="group" aria-label={t('What to browse')}>
           {kinds.map((k) => (
-            <button key={k.key} type="button" aria-pressed={kind === k.key} className={`chip cursor-pointer ${kind === k.key ? 'chip-accent' : ''}`} onClick={() => setKind(k.key)}>
+            <button key={k.key} type="button" aria-pressed={kind === k.key} className="choice" onClick={() => setKind(k.key)}>
               {k.label}
             </button>
           ))}
@@ -246,7 +246,7 @@ export function LibraryPicker({ session, sources, onChange, onClose }: { session
             <button type="button" className="btn !py-1 text-xs" disabled={missing.length === 0 || room === 0} onClick={addShown}>
               {t('Pick all shown')}
             </button>
-            <button type="button" className="btn-ghost !py-1 text-xs" disabled={missing.length === state.tiles.length} onClick={clearShown}>
+            <button type="button" className="btn-ghost" disabled={missing.length === state.tiles.length} onClick={clearShown}>
               {t('Clear shown')}
             </button>
           </span>
@@ -258,7 +258,7 @@ export function LibraryPicker({ session, sources, onChange, onClose }: { session
           {t('A channel can hold {max} titles picked one by one. To bring more, add a rule.', { max: MAX_SOURCES })}
         </p>
       )}
-      {state.status === 'error' && <p role="alert" className="text-sm text-red-300">{t('Could not read the library. Try again.')}</p>}
+      {state.status === 'error' && <p role="alert" className="alert-error">{t('Could not read the library. Try again.')}</p>}
       {state.status === 'ready' && state.tiles.length === 0 && <p className="text-sm text-neutral-500">{t('Nothing matches.')}</p>}
 
       {state.tiles.length > 0 && (

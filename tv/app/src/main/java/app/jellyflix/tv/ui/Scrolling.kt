@@ -27,6 +27,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.graphicsLayer
 
 // How the long pages scroll under the remote. A page is either at its very top, with its header (a banner, a title's first screen)
@@ -89,7 +90,12 @@ private class Sideways(private val start: Float, private val end: Float) : Bring
     }
 }
 
-/** A row of cards inside a page that scrolls by [KeepBelowTop]: it scrolls sideways one card at a time (see [Sideways]). */
+/**
+ * A row of cards inside a page that scrolls by [KeepBelowTop]: it scrolls sideways one card at a time (see [Sideways]).
+ *
+ * It remembers the card the remote was on, so coming back to the row (from the row below, or from the side menu) lands there. The
+ * section's own memory (MainScreen) only works through this one: a list cannot take the focus itself, only a card in it can.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SidewaysRow(
@@ -101,7 +107,7 @@ fun SidewaysRow(
     val density = LocalDensity.current
     val spec = remember(density) { with(density) { Sideways(56.dp.toPx(), 88.dp.toPx()) } }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-        LazyRow(modifier = modifier, contentPadding = contentPadding, horizontalArrangement = horizontalArrangement, content = content)
+        LazyRow(modifier = modifier.focusRestorer(), contentPadding = contentPadding, horizontalArrangement = horizontalArrangement, content = content)
     }
 }
 

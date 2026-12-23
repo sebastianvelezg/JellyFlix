@@ -9,7 +9,7 @@ import { ACCENTS, CANVASES } from '../theme/themes'
 import { de, dePatterns } from './de'
 import { es, esPatterns } from './es'
 import { fr, frPatterns } from './fr'
-import { getLanguage, resolveLanguage, setLanguage, t, type Language } from './index'
+import { getLanguage, getLocale, resolveLanguage, setLanguage, t, type Language } from './index'
 import { pt, ptPatterns } from './pt'
 
 afterEach(async () => {
@@ -180,6 +180,13 @@ describe.each(others)('the %s dictionary', (language, dictionary, patterns, cont
     const text = t('The server reported an error (HTTP 503).')
     expect(text).not.toBe('The server reported an error (HTTP 503).')
     expect(text).toContain('503')
+  })
+
+  it('translates what the Library health module says, and writes dates in the language of the app', async () => {
+    await setLanguage(language)
+    for (const text of ['1 episode missing', '6 episodes missing', '1 episode', '12 episodes', 'HEVC video (12 episodes)']) expect(t(text)).not.toBe(text)
+    expect(t('HEVC video (12 episodes)')).toMatch(/^HEVC video \(12 .+\)$/)
+    expect(getLocale().split('-')[0]).toBe(language)
   })
 
   it('is loaded by setLanguage and used by t', async () => {

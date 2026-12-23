@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { channelGuide, liveTime, type Guide, type GuideChannel, type Program } from '../../../core/modules'
-import { t } from '../../../i18n'
+import { getLocale, t } from '../../../i18n'
 import { errorText } from '../../useAsync'
 import { useModulesClient } from '../ModulesProvider'
 import { ChannelLogo, FavoriteStar, type Favorites } from './ChannelBits'
@@ -31,8 +31,8 @@ const NAME_KEY = 'jellyflix.guide.nameWidth'
 /** More of the guide is asked for when the person is this close (pixels) to the end of what is loaded. */
 const NEAR_END_PX = 700
 
-const clock = (seconds: number): string => new Date(seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-const dayAndClock = (seconds: number): string => `${new Date(seconds * 1000).toLocaleDateString([], { weekday: 'short' })} ${clock(seconds)}`
+const clock = (seconds: number): string => new Date(seconds * 1000).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
+const dayAndClock = (seconds: number): string => `${new Date(seconds * 1000).toLocaleDateString(getLocale(), { weekday: 'short' })} ${clock(seconds)}`
 
 /**
  * The guide of all the channels. It starts a little before now and goes on as far as the person scrolls (about two days; the
@@ -152,7 +152,7 @@ export function ChannelGuide({ onWatch, favorites }: { onWatch: (id: string) => 
   const marks: number[] = []
   if (guide) for (let m = Math.ceil(from / markStep(zoom)) * markStep(zoom); m < to; m += markStep(zoom)) marks.push(m)
 
-  if (error && !guide) return <p role="alert" className="py-10 text-center text-red-300">{error}</p>
+  if (error && !guide) return <p role="alert" className="alert-error">{error}</p>
   if (!guide) return <p role="status" className="py-16 text-center text-neutral-400">{t('Loading…')}</p>
 
   return (

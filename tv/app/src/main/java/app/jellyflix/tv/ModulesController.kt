@@ -11,6 +11,8 @@ import app.jellyflix.tv.data.PENDING_SAVE_EVERY_MS
 import app.jellyflix.tv.data.PendingRestore
 import app.jellyflix.tv.data.ratings
 import app.jellyflix.tv.data.ChannelWindow
+import app.jellyflix.tv.data.ChannelsGuide
+import app.jellyflix.tv.data.CouchDeck
 import app.jellyflix.tv.data.JOIN_NOTICE_SECONDS
 import app.jellyflix.tv.data.JellyfinRepository
 import app.jellyflix.tv.data.MatchCard
@@ -28,6 +30,7 @@ import app.jellyflix.tv.data.PlaybackPlan
 import app.jellyflix.tv.data.Session
 import app.jellyflix.tv.data.SessionStore
 import app.jellyflix.tv.data.behindLive
+import app.jellyflix.tv.data.halfHourOf
 import app.jellyflix.tv.data.locateProgram
 import app.jellyflix.tv.data.mergePrograms
 import app.jellyflix.tv.data.normalizeModulesAddress
@@ -37,6 +40,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -60,8 +65,6 @@ class ChannelViewing(val id: String, val number: Int, val name: String, val colo
     var tunedIn = false
     var prepared: PreparedProgram? = null
     var preparing: Long = -1
-    var resumeMs: Long = 0
-    var runtimeMs: Long = 0
     var lastPositionMs: Long = 0
     /** When (ms since the epoch) the place being watched was last written down. */
     var lastNotedAt: Long = 0
@@ -85,6 +88,8 @@ class ChannelUi(
     val loadGuide: suspend () -> Unit,
     /** The container's clock now, in seconds. */
     val liveSeconds: () -> Long,
+    /** The channel being changed to, from the press until its picture is there (its name shows at once). */
+    val tuning: () -> ModuleChannel?,
 )
 
 /** What the Match pages hold. */
@@ -97,8 +102,8 @@ class MatchUi {
     var setup by mutableStateOf(false)
     /** Couch mode: how many people share the remote (0: the people vote on their own phones). */
     var couch by mutableIntStateOf(0)
-    /** Couch mode: the seat whose turn it is as that seat sees the room, and the seat that has confirmed it is holding the remote. */
-    var seatView by mutableStateOf<MatchRoom?>(null)
+    /** Couch mode: the cards of the seat whose turn it is, and the seat that has confirmed it is holding the remote. */
+    var deck by mutableStateOf<CouchDeck?>(null)
     var seatReady by mutableStateOf<String?>(null)
     var working by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -170,6 +175,18 @@ class ModulesController(
     /** A film's picture, from the Jellyfin server (pictures need no sign-in). */
     fun posterUrl(id: String): String? = session()?.serverUrl?.let { "$it/Items/$id/Images/Primary?fillWidth=360&quality=85" }
 
+    /** A film's wide picture, to stand behind a page ([width] of the screen) or to fill a small wide card. */
+    fun backdropUrl(id: String, width: Int = 1280): String? = session()?.serverUrl?.let { "$it/Items/$id/Images/Backdrop?fillWidth=$width&quality=80" }
+
+    /** The wide pictures a program can be shown with, best first: an episode has a frame of its own, a film its backdrop. */
+    fun artOf(program: ModuleProgram, width: Int = 480): List<String> {
+        if (program.unavailable || program.itemId.isEmpty()) return emptyList()
+        val server = session()?.serverUrl ?: return emptyList()
+        val frame = "$server/Items/${program.itemId}/Images/Primary?fillWidth=$width&quality=80"
+        return if (program.isEpisode) listOfNotNull(frame, program.seriesId?.let { backdropUrl(it, width) })
+        else listOfNotNull(backdropUrl(program.itemId, width), "$server/Items/${program.itemId}/Images/Thumb?fillWidth=$width&quality=80")
+    }
+
     // ---- Is it there? ----------------------------------------------------------------------------------------------
 
     /** Asks the container once whether it is there. With no address it does nothing at all. */
@@ -208,14 +225,20 @@ class ModulesController(
         page = ModulesPage.Home
         channels.clear()
         channelsLoaded = false
+        schedule = null
         match.room = null
+        match.rooms = emptyList()
+        match.deck = null
         match.setup = false
     }
 
     /** Back inside the Modules section: true when it went to the page before. */
     fun back(): Boolean {
         if (match.room != null) {
+            // The game is not lost: it waits in the list it can be gone on with from.
             match.room = null
+            match.setup = false
+            loadRooms()
             return true
         }
         if (match.setup) {
@@ -239,6 +262,10 @@ class ModulesController(
         private set
     var guide by mutableStateOf(false)
 
+    /** What every channel shows for the next hours, for the guide (null until it was read). */
+    var schedule by mutableStateOf<ChannelsGuide?>(null)
+        private set
+
     fun loadChannels() {
         val client = ready?.client ?: return
         launch {
@@ -248,9 +275,24 @@ class ModulesController(
                 channels.addAll(list)
                 channelsError = null
             } catch (e: ModulesException) {
-                channelsError = e.message
+                // A list that is already there stays: a moment without the network is no reason to empty the page.
+                if (channels.isEmpty()) channelsError = e.message
             } finally {
                 channelsLoaded = true
+            }
+        }
+    }
+
+    /** The guide from this half hour on. Read again now and then while it is open, so it moves on with the clock. */
+    fun loadSchedule() {
+        val client = ready?.client ?: return
+        launch {
+            try {
+                val from = halfHourOf(liveSeconds())
+                schedule = io { client.guide(from, from + GUIDE_HOURS * 3600) }
+                channelsError = null
+            } catch (e: ModulesException) {
+                if (schedule == null) channelsError = e.message
             }
         }
     }
@@ -261,7 +303,7 @@ class ModulesController(
         private set
 
     /** The container's clock now, in seconds. */
-    private fun liveSeconds(): Long = System.currentTimeMillis() / 1000 + (ready?.skewSeconds ?: 0)
+    fun liveSeconds(): Long = System.currentTimeMillis() / 1000 + (ready?.skewSeconds ?: 0)
 
     /** Retro TV: whether opening the channels goes straight to the last one watched, and which that was. */
     var autoTune by mutableStateOf(store.retroAutoTune)
@@ -281,12 +323,24 @@ class ModulesController(
         if (autoTune) lastChannelId?.let { tune(it) }
     }
 
+    /** Opens the page of the film or episode a program is made of. */
+    fun about(program: ModuleProgram) = openById(program.itemUuid)
+
     fun tune(channel: ModuleChannel) = tune(channel.id)
 
-    /** Tunes in: what is on, at the minute it is at. */
+    /** The channel being tuned in, until its picture is there. Pressing up or down again starts from it, not from the one still playing. */
+    var tuningTo: ModuleChannel? by mutableStateOf(null)
+        private set
+    private var tuningId: String? = null
+    private var tuning: Job? = null
+
+    /** Tunes in: what is on, at the minute it is at. Asked for another channel meanwhile, only the last one asked for is tuned. */
     fun tune(channelId: String) {
         val client = ready?.client ?: return
-        launch {
+        tuning?.cancel()
+        tuningId = channelId
+        tuningTo = channels.firstOrNull { it.id == channelId }
+        tuning = launch {
             setBusy(true)
             try {
                 val window = io { client.window(channelId) }
@@ -295,49 +349,59 @@ class ModulesController(
                     notify(str(R.string.modules_channel_empty, emptyArray()))
                     return@launch
                 }
-                leaveChannel()
-                store.lastRetroChannel = window.id
-                lastChannelId = window.id
                 val view = ChannelViewing(window.id, window.number, window.name, window.color)
                 view.programs = window.programs
-                viewing = view
-                play(view, on, maxOf(0L, window.serverTime - on.start))
+                play(view, on, maxOf(0L, window.serverTime - on.start), tunes = true)
+                store.lastRetroChannel = window.id
+                lastChannelId = window.id
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (e is ModulesException) notify(e.message.orEmpty()) else fail(e)
             } finally {
-                setBusy(false)
+                // (A newer press has its own spinner and name to clear.)
+                if (tuningId == channelId) {
+                    tuningId = null
+                    tuningTo = null
+                    setBusy(false)
+                }
             }
         }
     }
 
     /** Plays [program] of the channel from [seekSeconds] into it. A program that was got ready ahead of time starts without asking again. */
-    private suspend fun play(view: ChannelViewing, program: ModuleProgram, seekSeconds: Long) {
+    private suspend fun play(view: ChannelViewing, program: ModuleProgram, seekSeconds: Long, tunes: Boolean = false) {
         val s = session() ?: return
         if (program.unavailable) {
             // A title this account may not watch is skipped: the channel goes on to the next program that it may.
             val next = view.programs.firstOrNull { it.start >= program.end && !it.unavailable }
             if (next == null) {
-                leaveChannel()
                 notify(str(R.string.modules_channel_unavailable, emptyArray()))
+                // (When changing channel the one before is still playing, and goes on.)
+                if (!tunes) leavePlayer()
                 return
             }
-            return play(view, next, 0)
+            return play(view, next, 0, tunes)
         }
-        tidy(view)
         val early = view.prepared?.takeIf { it.start == program.start && seekSeconds == 0L }
-        view.prepared = null
-        view.preparing = -1
         val item = early?.item ?: io { repo.details(s, program.itemUuid) }
         val plan = early?.plan ?: io { repo.plan(s, item, null, null, seekSeconds * 1000, limits = limits()) }
+        // Everything is at hand: only now is the channel (or the program) before it let go, so its controls work until the picture changes.
+        if (tunes) {
+            leaveChannel()
+            viewing = view
+        } else {
+            // The viewer left the channel while the next program was being looked up.
+            if (viewing !== view) return
+            tidy(view)
+        }
+        view.prepared = null
+        view.preparing = -1
         view.currentStart = program.start
         view.itemId = item.id
-        view.resumeMs = item.resumeMs
-        view.runtimeMs = program.runtime * 1000
-        view.lastPositionMs = 0
+        view.lastPositionMs = seekSeconds * 1000
         // Written down at once: if the TV dies before the place is put back, the next time the account is opened does it.
         view.lastNotedAt = 0
-        updatePending { ChannelPending.mark(it, s.userId, item.id.toString(), item.resumeMs, program.runtime * 1000, System.currentTimeMillis()) }
+        updatePending { ChannelPending.mark(it, s.userId, item.id.toString(), item.resumeMs, program.runtime * 1000, System.currentTimeMillis(), view.lastPositionMs) }
         val seek = seekSeconds
         view.osd = ChannelOsdState(
             key = program.start,
@@ -438,9 +502,8 @@ class ModulesController(
             try {
                 if (channels.isEmpty()) channels.addAll(io { client.channels() }.filter { it.enabled })
                 if (channels.size < 2) return@launch
-                val at = channels.indexOfFirst { it.id == view.id }
-                val target = channels[((at + step) % channels.size + channels.size) % channels.size]
-                if (target.id != view.id) tune(target)
+                val at = channels.indexOfFirst { it.id == (tuningId ?: view.id) }
+                tune(channels[Math.floorMod(at + step, channels.size)])
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 fail(e)
@@ -470,8 +533,7 @@ class ModulesController(
                 if (viewing === view) view.prepared = PreparedProgram(next.start, item, plan)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                // Getting ready failed: the program then starts the usual way.
-                view.preparing = -1
+                // Getting ready failed: it is not tried again on every tick of the clock, the program just starts the usual way.
             }
         }
     }
@@ -497,6 +559,7 @@ class ModulesController(
             },
             loadGuide = ::loadGuide,
             liveSeconds = ::liveSeconds,
+            tuning = { tuningTo },
         )
     }
 
@@ -515,15 +578,20 @@ class ModulesController(
     private fun tidy(view: ChannelViewing) {
         val s = session() ?: return
         val id = view.itemId ?: return
-        val played = view.lastPositionMs
-        val runtime = view.runtimeMs
-        val before = view.resumeMs
-        launch {
-            delay(1500)
-            // Only what the channel itself left is put back: progress made on another device meanwhile stays. Whatever the answer, the entry is done.
-            runCatching { io { repo.restoreResumePosition(s, id, before, played, runtime) } }
-            updatePending { ChannelPending.done(it, s.userId, id.toString()) }
-        }
+        updatePending { ChannelPending.note(it, s.userId, id.toString(), view.lastPositionMs, System.currentTimeMillis()) }
+    }
+
+    /**
+     * Jellyfin has been told that the player of title [id] stopped: if a channel was playing it, the place it had before is put back (see
+     * [tidy]). Not a moment earlier: the server can take seconds to note where a title stopped, and would write over what was put back.
+     */
+    suspend fun putBack(s: Session, id: UUID) {
+        // The channel plays the same title on (it was started over, or asked for in another way): there is nothing to tidy yet.
+        if (viewing?.itemId == id) return
+        val entry = ChannelPending.decode(store.channelPending)["${s.userId}|$id"] ?: return
+        // Only what the channel itself left is put back: progress made on another device meanwhile stays. Whatever the answer, the entry is done.
+        runCatching { io { repo.restoreResumePosition(s, id, entry.resumeMs, entry.playedMs, entry.runtimeMs) } }
+        updatePending { ChannelPending.done(it, s.userId, id.toString()) }
     }
 
     /** The place being watched is written down every few seconds (a full write on each tick of the player would be too much). */
@@ -562,35 +630,40 @@ class ModulesController(
         viewing = null
     }
 
-    /** The player page was closed (Back, or a remote command). */
-    fun playerClosed() = leaveChannel()
+    /** The player page was closed (Back, or a remote command): a channel still being tuned in must not open it again. */
+    fun playerClosed() {
+        tuning?.cancel()
+        leaveChannel()
+    }
 
     // ---- Match -----------------------------------------------------------------------------------------------------
 
     val match = MatchUi()
 
-    /** Opens the Match page: what to choose from, and the rooms of this person that can be resumed. */
+    /** Opens the Match page: what to choose from, and the rooms of this person that can be gone on with. */
     fun openMatch() {
         val client = ready?.client ?: return
         page = ModulesPage.Match
-        launch {
-            runCatching { io { client.matchOptions() } }.getOrNull()?.let { match.genres = it }
-            runCatching { io { client.myRooms() } }.getOrNull()?.let { list -> match.rooms = list.filter { it.mode == "phones" && it.phase != "done" }.take(3) }
-        }
+        match.error = null
+        loadRooms()
+        launch { runCatching { io { client.matchOptions() } }.getOrNull()?.let { match.genres = it } }
     }
 
-    fun createMatch() {
+    /** The games of this person that are not over. */
+    fun loadRooms() {
+        val client = ready?.client ?: return
+        launch { runCatching { io { client.myRooms() } }.getOrNull()?.let { list -> match.rooms = list.filter { it.canResume }.take(3) } }
+    }
+
+    /** One call about a Match: a refusal the container explains is shown on the page as it says it, anything else is the app's usual failure. */
+    private fun matchCall(block: suspend (app.jellyflix.tv.data.ModulesClient) -> Unit) {
         val client = ready?.client ?: return
         if (match.working) return
         match.working = true
         match.error = null
         launch {
             try {
-                val players = (1..match.couch).map { str(R.string.match_player_n, arrayOf(it)) }
-                match.seatView = null
-                match.seatReady = null
-                match.room = io { client.createRoom(match.filters, match.deckSize, players) }
-                match.setup = false
+                block(client)
             } catch (e: ModulesException) {
                 match.error = e.message
             } catch (e: Exception) {
@@ -602,51 +675,67 @@ class ModulesController(
         }
     }
 
-    fun resumeMatch(id: String) {
-        val client = ready?.client ?: return
-        launch {
-            try {
-                match.room = io { client.readRoom(id, null) }
-            } catch (e: ModulesException) {
-                match.error = e.message
-            }
-        }
+    fun createMatch() = matchCall { client ->
+        val players = (1..match.couch).map { str(R.string.match_player_n, arrayOf(it)) }
+        match.deck = null
+        match.seatReady = null
+        match.room = io { client.createRoom(match.filters, match.deckSize, players) }
+        match.setup = false
     }
 
-    /** Couch mode: reads the room as a seat sees it (what that person still has to vote on). */
+    fun resumeMatch(id: String) = matchCall { client ->
+        match.deck = null
+        match.seatReady = null
+        match.room = io { client.readRoom(id, null) }
+    }
+
+    /** Couch mode: the cards a seat still has to vote on, or to choose from. */
     fun loadSeat(room: MatchRoom, seatId: String) {
         val client = ready?.client ?: return
+        match.deck = null
         launch {
             try {
-                match.seatView = io { client.readRoom(room.id, null, seatId) }
+                val view = io { client.readRoom(room.id, null, seatId) } ?: return@launch
+                match.deck = CouchDeck(seatId, view.round, view.remaining, view.deck.size)
             } catch (e: ModulesException) {
                 match.error = e.message
             }
         }
     }
 
-    /** Couch mode: one vote for the seat whose turn it is, then the room is read again for who has finished. */
-    fun couchVote(room: MatchRoom, seatId: String, card: MatchCard, like: Boolean) = couchAct(room) { client -> client.swipeAs(room.id, seatId, card.id, like) }
+    /** The votes go to the container one after the other, in the order they were made (a vote taken back is only right after the first). */
+    private val votes = Mutex()
 
-    fun couchPick(room: MatchRoom, seatId: String, card: MatchCard) = couchAct(room) { client -> client.pickAs(room.id, seatId, card.id) }
-
-    private fun couchAct(room: MatchRoom, call: suspend (app.jellyflix.tv.data.ModulesClient) -> MatchRoom) {
+    /** Couch mode: one vote for the seat whose turn it is. The card leaves at once; with the last one the room is read for whose turn is next. */
+    fun couchVote(room: MatchRoom, like: Boolean) {
         val client = ready?.client ?: return
-        if (match.working) return
-        match.working = true
+        val deck = match.deck ?: return
+        val card = deck.card ?: return
+        match.deck = deck.voted()
         match.error = null
         launch {
-            try {
-                match.seatView = io { call(client) }
-                io { client.readRoom(room.id, null) }?.let { match.room = it }
-            } catch (e: ModulesException) {
-                match.error = e.message
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                fail(e)
-            } finally {
-                match.working = false
+            votes.withLock {
+                try {
+                    io { client.swipeAs(room.id, deck.seat, card.id, like) }
+                    if (deck.cards.size == 1) io { client.readRoom(room.id, null) }?.let { match.room = it }
+                } catch (e: ModulesException) {
+                    match.error = e.message
+                    match.deck = match.deck?.takeIf { it.seat == deck.seat && it.round == deck.round }?.returned(card) ?: match.deck
+                }
             }
+        }
+    }
+
+    /** Couch mode: the card just voted on comes back, to vote again. */
+    fun couchUndo() {
+        match.deck = match.deck?.undone()
+    }
+
+    fun couchPick(room: MatchRoom, card: MatchCard) {
+        val seat = match.deck?.seat ?: return
+        matchCall { client ->
+            io { client.pickAs(room.id, seat, card.id) }
+            io { client.readRoom(room.id, null) }?.let { match.room = it }
         }
     }
 
@@ -665,20 +754,8 @@ class ModulesController(
     }
 
     private fun roomAction(call: suspend (app.jellyflix.tv.data.ModulesClient, MatchRoom) -> MatchRoom) {
-        val client = ready?.client ?: return
         val room = match.room ?: return
-        if (match.working) return
-        match.working = true
-        match.error = null
-        launch {
-            try {
-                match.room = io { call(client, room) }
-            } catch (e: ModulesException) {
-                match.error = e.message
-            } finally {
-                match.working = false
-            }
-        }
+        matchCall { client -> match.room = io { call(client, room) } }
     }
 
     /** Closes the Match for everybody (the screen that started it ends it). */
@@ -686,6 +763,7 @@ class ModulesController(
         val client = ready?.client ?: return
         val room = match.room ?: return
         match.room = null
+        match.rooms = match.rooms.filter { it.id != room.id }
         launch { runCatching { io { client.closeRoom(room.id) } } }
     }
 
@@ -714,6 +792,7 @@ class ModulesController(
                 // The room was closed (or the container went away): nothing more to follow.
                 if (e.status == 404 || e.status == 403) {
                     match.room = null
+                    loadRooms()
                     return
                 }
             }
@@ -722,6 +801,8 @@ class ModulesController(
     }
 
     private fun announce(before: MatchRoom, next: MatchRoom) {
+        // On the sofa everything happens on this screen, in front of everybody: there is nothing to announce.
+        if (next.mode == "local") return
         when {
             next.isDone && !before.isDone -> notify(next.winner?.let { str(R.string.modules_match_done_title, arrayOf(it.name)) } ?: str(R.string.modules_match_done, emptyArray()))
             before.phase == "lobby" && next.phase == "swipe" -> Unit
@@ -735,5 +816,10 @@ class ModulesController(
                 }
             }
         }
+    }
+
+    private companion object {
+        /** How much of the evening the guide shows. */
+        const val GUIDE_HOURS = 6L
     }
 }

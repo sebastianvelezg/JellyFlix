@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
@@ -30,11 +31,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
 import app.jellyflix.tv.data.settingsMatches
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,6 +101,12 @@ import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 
+/**
+ * The open section's place in the list: where Left from a setting as wide as the page goes. Left alone, the remote would go to a choice
+ * of the setting above or below that happens to start a little further left.
+ */
+private val LocalSectionEntry = compositionLocalOf<FocusRequester?> { null }
+
 private enum class SettingsTab(val label: Int, val icon: Int) {
     Playback(R.string.settings_tab_playback, R.drawable.ic_play),
     Subtitles(R.string.settings_tab_subtitles, R.drawable.ic_subtitles),
@@ -158,7 +167,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.L)) {
                     SettingsFinder(onPick = { picked -> tab = picked; finding = false; scope.launch { firstControl.requestFocusSoon() } })
                 }
-            } else when (tab) {
+            } else CompositionLocalProvider(LocalSectionEntry provides sections.getValue(tab)) { when (tab) {
                 SettingsTab.Playback -> PlaybackTab(vm, firstControl)
                 SettingsTab.Subtitles -> SubtitlesTab(vm, firstControl)
                 SettingsTab.Display -> DisplayTab(vm, firstControl)
@@ -166,7 +175,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 SettingsTab.Plugins -> PluginsTab(vm, firstControl)
                 SettingsTab.Modules -> ModulesTab(vm, firstControl)
                 SettingsTab.Account -> AccountTab(vm, firstControl)
-            }
+            } }
         }
     }
 }
@@ -194,65 +203,69 @@ private fun SectionItem(label: String, icon: Int, selected: Boolean, onClick: ()
     }
 }
 
-/** What the search of Settings can find: the tab each setting is in and its label. */
-private val SETTINGS_INDEX: List<Pair<SettingsTab, Int>> = listOf(
-    SettingsTab.Playback to R.string.settings_autoplay_next,
-    SettingsTab.Playback to R.string.settings_still,
-    SettingsTab.Playback to R.string.settings_skip_intro,
-    SettingsTab.Playback to R.string.settings_skip_recap,
-    SettingsTab.Playback to R.string.settings_skip_credits,
-    SettingsTab.Playback to R.string.settings_skip_preview,
-    SettingsTab.Playback to R.string.settings_next_up,
-    SettingsTab.Playback to R.string.settings_quality,
-    SettingsTab.Playback to R.string.settings_direct_only,
-    SettingsTab.Playback to R.string.settings_eq,
-    SettingsTab.Playback to R.string.settings_leveling,
-    SettingsTab.Playback to R.string.settings_convert_audio,
-    SettingsTab.Playback to R.string.settings_frame_rate,
-    SettingsTab.Subtitles to R.string.settings_sub_size,
-    SettingsTab.Subtitles to R.string.settings_sub_color,
-    SettingsTab.Subtitles to R.string.settings_sub_background,
-    SettingsTab.Subtitles to R.string.settings_sub_position,
-    SettingsTab.Subtitles to R.string.settings_sub_styled,
-    SettingsTab.Display to R.string.settings_text_size,
-    SettingsTab.Display to R.string.settings_margin,
-    SettingsTab.Display to R.string.settings_screensaver,
-    SettingsTab.Display to R.string.settings_screensaver_source,
-    SettingsTab.Display to R.string.settings_screensaver_rating,
-    SettingsTab.Appearance to R.string.appearance_card_titles,
-    SettingsTab.Appearance to R.string.appearance_top_menu,
-    SettingsTab.Appearance to R.string.appearance_home,
-    SettingsTab.Appearance to R.string.sync_title,
-    SettingsTab.Appearance to R.string.backup_title,
-    SettingsTab.Account to R.string.settings_profiles,
-    SettingsTab.Account to R.string.settings_set_pin,
-    SettingsTab.Account to R.string.kids_title,
-    SettingsTab.Account to R.string.settings_ask_who,
-    SettingsTab.Account to R.string.settings_hidden_open,
-    SettingsTab.Account to R.string.stats_open,
-    SettingsTab.Account to R.string.settings_storage,
+/** A setting the search can find: the tab it is in, its label, and other words people look for it by (null: its name says it all). */
+private class Findable(val tab: SettingsTab, val label: Int, val words: Int? = null)
+
+/** What the search of Settings can find. */
+private val SETTINGS_INDEX: List<Findable> = listOf(
+    Findable(SettingsTab.Playback, R.string.settings_autoplay_next, R.string.settings_words_series),
+    Findable(SettingsTab.Playback, R.string.settings_still, R.string.settings_words_series),
+    Findable(SettingsTab.Playback, R.string.settings_skip_intro),
+    Findable(SettingsTab.Playback, R.string.settings_skip_recap),
+    Findable(SettingsTab.Playback, R.string.settings_skip_credits),
+    Findable(SettingsTab.Playback, R.string.settings_skip_preview),
+    Findable(SettingsTab.Playback, R.string.settings_next_up, R.string.settings_words_series),
+    Findable(SettingsTab.Playback, R.string.settings_quality, R.string.settings_words_picture),
+    Findable(SettingsTab.Playback, R.string.settings_direct_only, R.string.settings_words_picture),
+    Findable(SettingsTab.Playback, R.string.settings_eq, R.string.settings_words_sound),
+    Findable(SettingsTab.Playback, R.string.settings_leveling, R.string.settings_words_sound),
+    Findable(SettingsTab.Playback, R.string.settings_convert_audio, R.string.settings_words_sound),
+    Findable(SettingsTab.Playback, R.string.settings_frame_rate, R.string.settings_words_picture),
+    Findable(SettingsTab.Subtitles, R.string.settings_sub_size, R.string.settings_words_size),
+    Findable(SettingsTab.Subtitles, R.string.settings_sub_color),
+    Findable(SettingsTab.Subtitles, R.string.settings_sub_background),
+    Findable(SettingsTab.Subtitles, R.string.settings_sub_position),
+    Findable(SettingsTab.Subtitles, R.string.settings_sub_styled),
+    Findable(SettingsTab.Display, R.string.settings_text_size, R.string.settings_words_size),
+    Findable(SettingsTab.Display, R.string.settings_margin, R.string.settings_words_edge),
+    Findable(SettingsTab.Display, R.string.settings_screensaver),
+    Findable(SettingsTab.Display, R.string.settings_screensaver_source),
+    Findable(SettingsTab.Display, R.string.settings_screensaver_rating),
+    Findable(SettingsTab.Appearance, R.string.appearance_card_titles),
+    Findable(SettingsTab.Appearance, R.string.appearance_top_menu, R.string.settings_words_menu),
+    Findable(SettingsTab.Appearance, R.string.appearance_home),
+    Findable(SettingsTab.Appearance, R.string.sync_title),
+    Findable(SettingsTab.Appearance, R.string.backup_title),
+    Findable(SettingsTab.Account, R.string.settings_profiles),
+    Findable(SettingsTab.Account, R.string.settings_set_pin, R.string.settings_words_lock),
+    Findable(SettingsTab.Account, R.string.kids_title, R.string.settings_words_lock),
+    Findable(SettingsTab.Account, R.string.settings_ask_who),
+    Findable(SettingsTab.Account, R.string.settings_hidden_open),
+    Findable(SettingsTab.Account, R.string.stats_open),
+    Findable(SettingsTab.Account, R.string.settings_storage),
 )
 
 /** A box to type what you look for in Settings, and the settings it matches; choosing one opens its tab. */
 @Composable
 private fun SettingsFinder(onPick: (SettingsTab) -> Unit) {
-    val labels = SETTINGS_INDEX.map { stringResource(it.second) }
+    val labels = SETTINGS_INDEX.map { stringResource(it.label) }
     var text by remember { mutableStateOf("") }
-    val found = settingsMatches(text, labels)
+    val found = settingsMatches(text, labels, SETTINGS_INDEX.map { stringResource(it.tab.label) + " " + it.words?.let { words -> stringResource(words) }.orEmpty() })
     val entry = remember { FocusRequester() }
-    LaunchedEffect(Unit) { entry.requestFocus() }
-    androidx.compose.material3.OutlinedTextField(
+    LaunchedEffect(Unit) { entry.requestFocusSoon() }
+    TvField(
         value = text,
         onValueChange = { text = it },
-        label = { androidx.compose.material3.Text(stringResource(R.string.settings_search)) },
-        singleLine = true,
+        label = stringResource(R.string.settings_search),
+        showLabel = false,
+        icon = R.drawable.ic_nav_search,
         modifier = Modifier.fillMaxWidth().focusRequester(entry),
     )
-    if (text.isNotBlank() && found.isEmpty()) Text(stringResource(R.string.settings_search_none), fontSize = TypeSize.Body, color = Palette.TextDim)
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.S)) {
+    if (found.isEmpty()) Text(stringResource(if (text.isBlank()) R.string.settings_search_hint else R.string.settings_search_none), fontSize = TypeSize.Body, color = Palette.TextDim)
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.Hair), contentPadding = PaddingValues(bottom = Space.XXXL)) {
         items(found.size) { i ->
-            val (tab, _) = SETTINGS_INDEX[found[i]]
-            Pill("${stringResource(tab.label)} · ${labels[found[i]]}", onClick = { onPick(tab) })
+            val tab = SETTINGS_INDEX[found[i]].tab
+            PanelRow(labels[found[i]], note = stringResource(tab.label), icon = tab.icon, onClick = { onPick(tab) })
         }
     }
 }
@@ -523,12 +536,12 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
                     } else {
                         Toggle(stringResource(item.label), item !in look.menu.hidden, Modifier.weight(1f)) { vm.updateMenu { it.toggled(item) } }
                     }
-                    Pill(stringResource(R.string.appearance_up), onClick = { vm.updateMenu { it.moved(item, -1) } })
-                    Pill(stringResource(R.string.appearance_down), onClick = { vm.updateMenu { it.moved(item, 1) } })
+                    TvIconButton(R.drawable.ic_chevron_up, stringResource(R.string.appearance_up), onClick = { vm.updateMenu { it.moved(item, -1) } })
+                    TvIconButton(R.drawable.ic_chevron_down, stringResource(R.string.appearance_down), onClick = { vm.updateMenu { it.moved(item, 1) } })
                 }
             }
         }
-        Pill(stringResource(R.string.appearance_restore_menu), onClick = { vm.updateMenu { MenuLayout() } })
+        TvButton(stringResource(R.string.appearance_restore_menu), onClick = { vm.updateMenu { MenuLayout() } })
 
         SectionTitle(stringResource(R.string.appearance_home), Modifier.padding(top = 12.dp), inset = false)
         Toggle(stringResource(R.string.appearance_banner), look.home.banner) { vm.updateHome { it.copy(banner = !it.banner) } }
@@ -538,14 +551,14 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
             key(row) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.M), verticalAlignment = Alignment.CenterVertically) {
                     Toggle(stringResource(row.label), row !in look.home.hidden, Modifier.weight(1f)) { vm.updateHome { it.toggled(row) } }
-                    Pill(stringResource(R.string.appearance_up), onClick = { vm.updateHome { it.moved(row, -1) } })
-                    Pill(stringResource(R.string.appearance_down), onClick = { vm.updateHome { it.moved(row, 1) } })
+                    TvIconButton(R.drawable.ic_chevron_up, stringResource(R.string.appearance_up), onClick = { vm.updateHome { it.moved(row, -1) } })
+                    TvIconButton(R.drawable.ic_chevron_down, stringResource(R.string.appearance_down), onClick = { vm.updateHome { it.moved(row, 1) } })
                 }
             }
         }
-        Pill(stringResource(R.string.appearance_restore_order), onClick = { vm.updateHome { it.copy(order = HomeRow.entries) } })
+        TvButton(stringResource(R.string.appearance_restore_order), onClick = { vm.updateHome { it.copy(order = HomeRow.entries) } })
         if (look.home.pinned.isNotEmpty()) {
-            Pill(stringResource(R.string.appearance_unpin_all, look.home.pinned.size), onClick = { vm.updateHome { it.copy(pinned = emptyList()) } })
+            TvButton(stringResource(R.string.appearance_unpin_all, look.home.pinned.size), onClick = { vm.updateHome { it.copy(pinned = emptyList()) } })
         }
 
         SectionTitle(stringResource(R.string.sync_title), Modifier.padding(top = 12.dp), inset = false)
@@ -562,14 +575,14 @@ private fun AppearanceTab(vm: AppViewModel, first: FocusRequester) {
                     else -> stringResource(R.string.sync_never)
                 },
             )
-            Pill(stringResource(R.string.sync_now), onClick = vm.prefsSync::now)
+            TvButton(stringResource(R.string.sync_now), onClick = vm.prefsSync::now)
         }
 
         SectionTitle(stringResource(R.string.backup_title), Modifier.padding(top = 12.dp), inset = false)
         Note(stringResource(R.string.backup_note))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
-            Pill(stringResource(R.string.backup_save), onClick = vm::saveLookOnServer)
-            Pill(stringResource(R.string.backup_load), onClick = vm::loadLookFromServer)
+            TvButton(stringResource(R.string.backup_save), onClick = vm::saveLookOnServer)
+            TvButton(stringResource(R.string.backup_load), onClick = vm::loadLookFromServer)
         }
     }
 }
@@ -703,6 +716,7 @@ private fun TaskLine(task: ServerTask) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
     val context = LocalContext.current
@@ -715,16 +729,16 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
         // Accounts of this TV: switch, add, a PIN for this one, and forgetting it (twice: the remote's OK is easy to press by accident).
         SectionTitle(stringResource(R.string.settings_profiles), Modifier.padding(top = 14.dp), inset = false)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
-            Pill(stringResource(R.string.settings_switch_profile), onClick = vm::requestSwitchProfile, modifier = Modifier.focusRequester(first))
-            if (vm.profiles.canAdd) Pill(stringResource(R.string.settings_add_account), onClick = vm::addAccount)
+            TvButton(stringResource(R.string.settings_switch_profile), onClick = vm::requestSwitchProfile, modifier = Modifier.focusRequester(first))
+            if (vm.profiles.canAdd) TvButton(stringResource(R.string.settings_add_account), onClick = vm::addAccount)
         }
         val mine = vm.profiles.active
         Row(horizontalArrangement = Arrangement.spacedBy(Space.M), modifier = Modifier.padding(top = 8.dp)) {
             if (mine?.hasPin == true) {
-                Pill(stringResource(R.string.settings_change_pin), onClick = { vm.startPinTask(PinTask.Change) })
-                if (!vm.kids.on) Pill(stringResource(R.string.settings_remove_pin), onClick = { vm.startPinTask(PinTask.Remove) })
+                TvButton(stringResource(R.string.settings_change_pin), onClick = { vm.startPinTask(PinTask.Change) })
+                if (!vm.kids.on) TvButton(stringResource(R.string.settings_remove_pin), onClick = { vm.startPinTask(PinTask.Remove) })
             } else {
-                Pill(stringResource(R.string.settings_set_pin), onClick = { vm.startPinTask(PinTask.Create) })
+                TvButton(stringResource(R.string.settings_set_pin), onClick = { vm.startPinTask(PinTask.Create) })
             }
         }
         Note(stringResource(R.string.pin_note))
@@ -736,40 +750,28 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
         if (kidsOn == null) {
             if (vm.kids.choices.isNotEmpty()) {
                 Text(stringResource(R.string.kids_pick), fontSize = TypeSize.Small, color = Palette.TextDim)
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
-                    vm.kids.choices.forEach { rating -> Pill(rating, onClick = { vm.kids.turnOn(rating) }) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.M), verticalArrangement = Arrangement.spacedBy(Space.S)) {
+                    vm.kids.choices.forEach { rating -> TvButton(rating, onClick = { vm.kids.turnOn(rating) }) }
                 }
             }
         } else {
             Text(stringResource(R.string.kids_on, kidsOn), fontSize = TypeSize.Body, color = Color.White)
-            Pill(stringResource(R.string.kids_turn_off), onClick = { vm.startPinTask(PinTask.KidsOff) })
+            TvButton(stringResource(R.string.kids_turn_off), onClick = { vm.startPinTask(PinTask.KidsOff) })
         }
         vm.kids.error?.let { Text(stringResource(it), fontSize = TypeSize.Small, color = Palette.TextDim) }
         Note(stringResource(R.string.kids_note))
         if (vm.profiles.profiles.size >= 2) {
             Toggle(stringResource(R.string.settings_ask_who), vm.askWhoAtStart, Modifier) { vm.updateAskWhoAtStart(!vm.askWhoAtStart) }
         }
-        Pill(
-            stringResource(if (confirmSignOut) R.string.settings_sign_out_confirm else R.string.settings_sign_out),
-            onClick = { if (confirmSignOut) vm.signOut() else confirmSignOut = true },
-            modifier = Modifier.padding(top = 12.dp).onFocusChanged { if (!it.hasFocus) confirmSignOut = false },
-            accent = confirmSignOut,
-        )
-
-        Pill(stringResource(R.string.settings_hidden_open), onClick = vm::openHiddenList, modifier = Modifier.padding(top = 18.dp))
-        Text(stringResource(R.string.settings_hidden_note), fontSize = TypeSize.Small, color = Palette.TextDim)
-
-        var showReport by remember { mutableStateOf(false) }
-        Pill(stringResource(R.string.settings_diagnostics), onClick = { showReport = true }, modifier = Modifier.padding(top = 18.dp))
-        Text(stringResource(R.string.settings_diagnostics_note), fontSize = TypeSize.Small, color = Palette.TextDim)
-        if (showReport) DiagnosticsDialog(vm) { showReport = false }
-
-        Pill(stringResource(R.string.stats_open), onClick = vm::openStats, modifier = Modifier.padding(top = 18.dp))
+        TvButton(stringResource(R.string.stats_open), onClick = vm::openStats, modifier = Modifier.padding(top = 18.dp))
         Text(stringResource(R.string.stats_open_note), fontSize = TypeSize.Small, color = Palette.TextDim)
+
+        TvButton(stringResource(R.string.settings_hidden_open), onClick = vm::openHiddenList, modifier = Modifier.padding(top = 18.dp))
+        Text(stringResource(R.string.settings_hidden_note), fontSize = TypeSize.Small, color = Palette.TextDim)
 
         SectionTitle(stringResource(R.string.settings_storage), Modifier.padding(top = 18.dp), inset = false)
         val cleared = stringResource(R.string.settings_cache_cleared)
-        Pill(
+        TvButton(
             stringResource(R.string.settings_clear_cache),
             onClick = {
                 val loader = SingletonImageLoader.get(context)
@@ -777,6 +779,19 @@ private fun AccountTab(vm: AppViewModel, first: FocusRequester) {
                 loader.diskCache?.clear()
                 Toast.makeText(context, cleared, Toast.LENGTH_SHORT).show()
             },
+        )
+
+        var showReport by remember { mutableStateOf(false) }
+        TvButton(stringResource(R.string.settings_diagnostics), onClick = { showReport = true }, modifier = Modifier.padding(top = 18.dp))
+        Text(stringResource(R.string.settings_diagnostics_note), fontSize = TypeSize.Small, color = Palette.TextDim)
+        if (showReport) DiagnosticsDialog(vm) { showReport = false }
+
+        // Last, away from the rest: it is the one button here that takes something away.
+        TvButton(
+            stringResource(if (confirmSignOut) R.string.settings_sign_out_confirm else R.string.settings_sign_out),
+            onClick = { if (confirmSignOut) vm.signOut() else confirmSignOut = true },
+            modifier = Modifier.padding(top = 18.dp).onFocusChanged { if (!it.hasFocus) confirmSignOut = false },
+            style = if (confirmSignOut) ButtonStyle.Primary else ButtonStyle.Secondary,
         )
 
         Text(
@@ -822,9 +837,10 @@ private fun Note(text: String) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun Toggle(label: String, on: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+    val section = LocalSectionEntry.current
     Surface(
         onClick = onToggle,
-        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp),
+        modifier = modifier.focusProperties { section?.let { left = it } }.fillMaxWidth().heightIn(min = 64.dp),
         shape = ClickableSurfaceDefaults.shape(Corners.Card),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Palette.Surface2,
@@ -844,7 +860,7 @@ private fun Toggle(label: String, on: Boolean, modifier: Modifier = Modifier, on
                 stringResource(if (on) R.string.settings_on else R.string.settings_off),
                 fontSize = TypeSize.Small,
                 fontWeight = FontWeight.SemiBold,
-                color = if (on) Color.White else Palette.TextDim,
+                color = if (on) Palette.AccentInk else Palette.TextDim,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (on) Palette.Accent else Palette.Surface4)

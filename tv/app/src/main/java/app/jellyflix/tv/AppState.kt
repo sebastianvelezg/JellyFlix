@@ -189,8 +189,10 @@ class LiveTvState {
     /** Changes each time the list starts over, so a page that was still on its way for the old list is dropped when it arrives. */
     var generation = 0
 
-    /** The programme after the one on now, by channel (read for the channels on screen, to show "Next"). */
-    var upNext by mutableStateOf<Map<UUID, TvProgram>>(emptyMap())
+    /** The guide: where it starts (seconds, a half hour; 0 before it is first opened), what it holds, and the channels already asked for. */
+    var guideFrom by mutableStateOf(0L)
+    var programs by mutableStateOf<Map<UUID, List<TvProgram>>>(emptyMap())
+    val guideAsked = HashSet<UUID>()
     var guide by mutableStateOf(false)
     var category by mutableStateOf(ChannelCategory.All)
     val grid = LazyGridState()
@@ -202,7 +204,8 @@ class LiveTvState {
         total = 0
         loading = false
         loaded = false
-        upNext = emptyMap()
+        programs = emptyMap()
+        guideAsked.clear()
     }
 }
 
@@ -283,4 +286,8 @@ class HomeState {
     val list = LazyListState()
     /** Which banner slide is showing (kept so Back from a title page lands on the same one). */
     var heroIndex by mutableIntStateOf(0)
+    /** The button of a banner (Home's or a section's) the remote was on last, null once it was on a card: Back from a page goes to it. */
+    var bannerButton by mutableStateOf<BannerButton?>(null)
 }
+
+enum class BannerButton { Play, Info }

@@ -19,11 +19,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -43,6 +48,7 @@ import app.jellyflix.tv.ui.NowPlayingScreen
 import app.jellyflix.tv.ui.Palette
 import app.jellyflix.tv.ui.PersonScreen
 import app.jellyflix.tv.ui.PlayerActions
+import app.jellyflix.tv.ui.FirstWait
 import app.jellyflix.tv.ui.PlayerScreen
 import app.jellyflix.tv.ui.PlaylistScreen
 import app.jellyflix.tv.ui.Screensaver
@@ -67,8 +73,6 @@ class MainActivity : ComponentActivity() {
                 // From a sign-in or a PIN, Back returns to the picker of accounts.
                 val gate = vm.gate
                 BackHandler(enabled = (gate is Gate.SignIn && !vm.profiles.isEmpty) || (gate is Gate.Pin && vm.profiles.profiles.size >= 2)) { vm.backToChooser() }
-                // The PIN screen of Settings covers the app; Back closes it.
-                BackHandler(enabled = vm.pinTask != null) { vm.endPinTask() }
                 // The screen margin (Settings, Display) keeps everything off the edge a TV may cut off. The video fills the screen
                 // anyway, so the player gets the margin to keep its own controls and subtitles inside.
                 BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Black)) {
@@ -138,8 +142,11 @@ class MainActivity : ComponentActivity() {
             GateScreen(vm)
             return
         }
+        // The sections are taken off the screen while a page is open. Their rows keep how far along they were, so Back finds the card
+        // the page was opened from.
+        val sections = rememberSaveableStateHolder()
         when (val page = vm.pages.lastOrNull()) {
-            null -> MainScreen(vm)
+            null -> sections.SaveableStateProvider("sections") { MainScreen(vm) }
             is Page.Detail -> DetailScreen(vm, page.state)
             is Page.Collection -> CollectionScreen(vm, page.state)
             is Page.Person -> PersonScreen(vm, page.state)
@@ -149,49 +156,54 @@ class MainActivity : ComponentActivity() {
             is Page.VideoPlaylist -> VideoPlaylistScreen(vm, page.state)
             is Page.Stats -> StatsScreen(vm, page.state)
             Page.NowPlaying -> NowPlayingScreen(vm)
-            is Page.Player -> key(page.plan) {
-                PlayerScreen(
-                    plan = page.plan,
-                    accessToken = vm.accessToken,
-                    settings = vm.settings,
-                    insetX = insetX,
-                    insetY = insetY,
-                    commands = vm.playerCommands,
-                    actions = PlayerActions(
-                        onStart = { vm.reportStart(page.plan, it) },
-                        onProgress = { position, paused -> vm.reportProgress(page.plan, position, paused) },
-                        onStopped = { vm.reportStopped(page.plan, it) },
-                        onChangeTracks = { audio, subtitle, position -> vm.changeTracks(page.plan, audio, subtitle, position) },
-                        onFallback = { position -> vm.changeTracks(page.plan, null, null, position, directAllowed = false) },
-                        loadSegments = { vm.segments(page.plan.item) },
-                        loadChapters = { vm.chapters(page.plan.item) },
-                        loadTrickplay = { vm.trickplay(page.plan) },
-                        onEnded = {
-                            // A retro TV channel goes on with its next program; any other video with its next episode, or leaves.
-                            if (!vm.modules.ended(page.plan)) {
-                                val continues = page.plan.item.kind == BaseItemKind.EPISODE || vm.hasNextInPlaylist(page.plan.item)
-                                vm.titleEnded(page.plan, continues && vm.autoplayNext)
-                            }
-                        },
-                        channel = vm.modules.uiFor(page.plan),
-                        onNextEpisode = { vm.playNext(page.plan) },
-                        onExit = { vm.back() },
-                        onFailed = { vm.playbackFailed() },
-                        onChannelStep = { vm.live.step(page.plan, it) },
-                        liveNeighbours = { vm.live.neighbours(page.plan) },
-                        onSearchSubtitles = { vm.searchSubtitles(page.plan, it) },
-                        secondSubtitleStart = { vm.secondSubtitle.initial(page.plan) },
-                        loadSecondSubtitle = { vm.secondSubtitle.cues(page.plan, it) },
-                        onSecondSubtitle = { vm.secondSubtitle.chosen(page.plan, it) },
-                        loadSeasons = { vm.seasonsOf(page.plan.item) },
-                        loadEpisodes = { seasonId -> vm.episodesOf(page.plan.item, seasonId) },
-                        onPlayEpisode = { vm.playEpisode(it) },
-                        sleepTimer = vm.sleepTimer,
-                        onSleep = vm::changeSleepTimer,
-                        group = vm.sync.control(),
-                        startPaused = vm.sync.inGroup,
-                    ),
-                )
+            is Page.Player -> {
+                // Kept while the same video is asked for in another way (converted instead of as it is): it is one wait for the viewer.
+                val firstWait = remember(page.plan.item.id) { FirstWait() }
+                key(page.plan) {
+                    PlayerScreen(
+                        firstWait = firstWait,
+                        plan = page.plan,
+                        accessToken = vm.accessToken,
+                        settings = vm.settings,
+                        insetX = insetX,
+                        insetY = insetY,
+                        commands = vm.playerCommands,
+                        actions = PlayerActions(
+                            onStart = { vm.reportStart(page.plan, it) },
+                            onProgress = { position, paused -> vm.reportProgress(page.plan, position, paused) },
+                            onStopped = { vm.reportStopped(page.plan, it) },
+                            onChangeTracks = { audio, subtitle, position -> vm.changeTracks(page.plan, audio, subtitle, position) },
+                            onFallback = { position -> vm.changeTracks(page.plan, null, null, position, directAllowed = false) },
+                            loadSegments = { vm.segments(page.plan.item) },
+                            loadChapters = { vm.chapters(page.plan.item) },
+                            loadTrickplay = { vm.trickplay(page.plan) },
+                            onEnded = {
+                                // A retro TV channel goes on with its next program; any other video with its next episode, or leaves.
+                                if (!vm.modules.ended(page.plan)) {
+                                    val continues = page.plan.item.kind == BaseItemKind.EPISODE || vm.hasNextInPlaylist(page.plan.item)
+                                    vm.titleEnded(page.plan, continues && vm.autoplayNext)
+                                }
+                            },
+                            channel = vm.modules.uiFor(page.plan),
+                            onNextEpisode = { vm.playNext(page.plan) },
+                            onExit = { vm.back() },
+                            onFailed = { started -> vm.playbackFailed(started) },
+                            onChannelStep = { vm.live.step(page.plan, it) },
+                            liveNeighbours = { vm.live.neighbours(page.plan) },
+                            onSearchSubtitles = { vm.searchSubtitles(page.plan, it) },
+                            secondSubtitleStart = { vm.secondSubtitle.initial(page.plan) },
+                            loadSecondSubtitle = { vm.secondSubtitle.cues(page.plan, it) },
+                            onSecondSubtitle = { vm.secondSubtitle.chosen(page.plan, it) },
+                            loadSeasons = { vm.seasonsOf(page.plan.item) },
+                            loadEpisodes = { seasonId -> vm.episodesOf(page.plan.item, seasonId) },
+                            onPlayEpisode = { vm.playEpisode(it) },
+                            sleepTimer = vm.sleepTimer,
+                            onSleep = vm::changeSleepTimer,
+                            group = vm.sync.control(),
+                            startPaused = vm.sync.inGroup,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -220,7 +232,8 @@ class MainActivity : ComponentActivity() {
                 color = Color.White,
                 fontSize = TypeSize.Body,
                 modifier = Modifier
-                    .background(Palette.Surface3.copy(alpha = 0.95f), Corners.Card)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .background(Palette.Surface4, Corners.Card)
                     .padding(horizontal = 22.dp, vertical = 12.dp),
             )
         }
@@ -240,13 +253,14 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.BottomCenter) {
             androidx.tv.material3.Surface(
                 onClick = vm::dismissError,
-                colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color(0xFF2A1215)),
+                shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(Corners.Card),
+                colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Palette.ErrorFill, contentColor = Palette.Error, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+                scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
             ) {
                 Text(
                     message + "   ·   " + stringResource(R.string.dismiss),
-                    color = Palette.Error,
                     fontSize = TypeSize.Body,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
             }
         }

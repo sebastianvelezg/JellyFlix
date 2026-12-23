@@ -1,4 +1,4 @@
-import { getLanguage } from '../i18n'
+import { getLocale } from '../i18n'
 /** Human-readable file size, e.g. "4.2 GB". */
 export function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return ''
@@ -25,5 +25,5 @@ export function formatDate(iso?: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime())
     ? ''
-    : date.toLocaleDateString(getLanguage(), { year: 'numeric', month: 'long', day: 'numeric' })
+    : date.toLocaleDateString(getLocale(), { year: 'numeric', month: 'long', day: 'numeric' })
 }

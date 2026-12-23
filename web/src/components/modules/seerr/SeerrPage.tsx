@@ -4,6 +4,7 @@ import {
   canAskForMore,
   seerrMe,
   seerrMyRequests,
+  seerrBackdropUrl,
   seerrPosterUrl,
   seerrRequest,
   seerrSearch,
@@ -18,7 +19,8 @@ import {
   type SeerrStatus,
   type SeerrTitle,
 } from '../../../core/modules'
-import { getLanguage, t, tr } from '../../../i18n'
+import { getLocale, t, tr } from '../../../i18n'
+import { BackIcon, SearchIcon } from '../../icons'
 import { StateMessage } from '../../StateMessage'
 import type { Navigate } from '../../route'
 import { showToast } from '../../toast'
@@ -94,9 +96,9 @@ export function SeerrPage({ go, initialQuery }: { session: Session; go: Navigate
 
   return (
     <div className="space-y-5">
-      <div role="tablist" aria-label={t('Seerr')} className="flex gap-2">
+      <div role="tablist" aria-label={t('Seerr')} className="flex gap-1">
         {(['search', 'mine'] as const).map((id) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'btn-primary' : 'btn'} onClick={() => setTab(id)}>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>
             {id === 'search' ? t('Search') : t('My requests')}
           </button>
         ))}
@@ -179,9 +181,10 @@ function Search({ me, go, onRequested, seed }: { me: SeerrMe; go: Navigate; onRe
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={t('Search for a movie or series')}
-          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[.06] px-4 py-2.5 text-white placeholder:text-neutral-500"
+          className="field w-auto min-w-0 flex-1 text-base sm:text-sm"
         />
         <button type="submit" className="btn-primary" disabled={busy || !text.trim()}>
+          <SearchIcon />
           {t('Search')}
         </button>
       </form>
@@ -191,8 +194,15 @@ function Search({ me, go, onRequested, seed }: { me: SeerrMe; go: Navigate; onRe
         </p>
       )}
       {searched && !busy && results.length === 0 && !error && <p className="py-10 text-center text-neutral-400">{t('Nothing found for “{query}”.', { query: searched })}</p>}
+      {busy && results.length === 0 && (
+        <div role="status" aria-label={t('Loading…')} className={GRID}>
+          {Array.from({ length: 10 }, (_, i) => (
+            <div key={i} className="skeleton aspect-[2/3]" />
+          ))}
+        </div>
+      )}
       {results.length > 0 && (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5" aria-label={t('Results')}>
+        <ul className={GRID} aria-label={t('Results')}>
           {results.map((r) => (
             <li key={`${r.mediaType}-${r.id}`}>
               <TitleCard title={r} onOpen={() => setOpen(r)} />
@@ -212,6 +222,8 @@ function Search({ me, go, onRequested, seed }: { me: SeerrMe; go: Navigate; onRe
   )
 }
 
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
+
 function Poster({ path, name, className }: { path: string | undefined; name: string; className: string }) {
   const url = seerrPosterUrl(path)
   // A picture that cannot be loaded (TMDb blocked, no internet) leaves the name on a plain tile, like a title with no picture.
@@ -225,22 +237,42 @@ function Poster({ path, name, className }: { path: string | undefined; name: str
   )
 }
 
+/** The wide picture of a title behind its page, dark on the side the words are on. Nothing when there is none. */
+function Backdrop({ path }: { path: string | undefined }) {
+  const url = seerrBackdropUrl(path)
+  const [failed, setFailed] = useState<string | null>(null)
+  if (!url || failed === url) return null
+  return (
+    <div aria-hidden="true" className="absolute inset-0 -z-10">
+      <img src={url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-top" onError={() => setFailed(url)} />
+      <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-surface)] via-[var(--color-surface)]/85 to-[var(--color-surface)]/60 sm:bg-gradient-to-r sm:from-[var(--color-surface)] sm:to-[var(--color-surface)]/35" />
+    </div>
+  )
+}
+
 function StatusBadge({ status }: { status: SeerrStatus }) {
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{t(STATUS_TEXT[status])}</span>
 }
 
 function TitleCard({ title, onOpen }: { title: SeerrTitle; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="group block w-full text-left">
-      <Poster path={title.posterPath} name={title.title} className="aspect-[2/3] w-full rounded-xl transition group-hover:brightness-110 group-focus-visible:brightness-110" />
+    <button type="button" onClick={onOpen} className="group relative block w-full rounded-xl text-left">
+      <span className="block overflow-hidden rounded-xl ring-1 ring-white/10 transition group-hover:ring-2 group-hover:ring-[var(--color-accent)]">
+        <Poster path={title.posterPath} name={title.title} className="aspect-[2/3] w-full transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+      </span>
       <span className="mt-2 block truncate text-sm font-medium text-white">{title.title}</span>{' '}
       <span className="mt-0.5 flex items-center gap-2 text-xs text-neutral-400">
         <span>{title.mediaType === 'movie' ? t('Movie') : t('Series')}</span>{' '}
         {title.year ? <span>{title.year}</span> : null}
       </span>{' '}
-      <span className="mt-1 block">
-        <StatusBadge status={title.status} />
-      </span>
+      {/* On the picture, and only when there is something to know: a wall of "not in your library" says nothing. */}
+      {title.status === 'none' ? (
+        <span className="sr-only">{t(STATUS_TEXT.none)}</span>
+      ) : (
+        <span className="absolute left-2 top-2 rounded-full bg-black/75 shadow-[0_2px_10px_rgba(0,0,0,0.6)] backdrop-blur-sm">
+          <StatusBadge status={title.status} />
+        </span>
+      )}
     </button>
   )
 }
@@ -301,9 +333,10 @@ function Detail({
   }
 
   return (
-    <section aria-labelledby="seerr-title" className="space-y-4">
-      <button type="button" className="btn-ghost !px-3" onClick={onBack}>
-        ← {t('Results')}
+    <section aria-labelledby="seerr-title" className="space-y-3">
+      <button type="button" className="btn-ghost -ml-3 text-neutral-400 [&>svg]:h-4 [&>svg]:w-4" onClick={onBack}>
+        <BackIcon />
+        {t('Results')}
       </button>
       {state.status === 'loading' && (
         <p role="status" className="py-10 text-center text-neutral-400">
@@ -318,15 +351,16 @@ function Detail({
         </StateMessage>
       )}
       {detail && (
-        <div className="grid gap-5 sm:grid-cols-[12rem_1fr]">
-          <Poster path={detail.posterPath} name={detail.title} className="aspect-[2/3] w-48 rounded-xl" />
+        <div className="relative isolate grid gap-6 overflow-hidden rounded-2xl border border-white/10 bg-[var(--color-surface)] p-5 sm:grid-cols-[13rem_1fr] sm:p-8">
+          <Backdrop path={detail.backdropPath} />
+          <Poster path={detail.posterPath} name={detail.title} className="aspect-[2/3] w-40 rounded-xl shadow-[0_18px_50px_-18px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:w-full" />
           <div className="space-y-3">
-            <h2 id="seerr-title" className="text-2xl font-semibold tracking-tight text-white">
+            <h2 id="seerr-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
               {detail.title}
               {detail.year ? <span className="ml-2 text-lg font-normal text-neutral-400">({detail.year})</span> : null}
             </h2>
             <StatusBadge status={detail.status} />
-            {detail.tagline && <p className="text-sm italic text-neutral-400">{detail.tagline}</p>}
+            {detail.tagline && <p className="text-sm text-neutral-300">{detail.tagline}</p>}
             {detail.overview && <p className="max-w-prose text-sm leading-relaxed text-neutral-300">{detail.overview}</p>}
 
             {isSeries && hasSeasons && (
@@ -335,9 +369,10 @@ function Detail({
                 {detail.seasons?.map((s) => {
                   const can = canAskForMore(s.status)
                   return (
-                    <label key={s.number} className={`flex items-center gap-3 text-sm ${can ? 'text-neutral-200' : 'text-neutral-500'}`}>
+                    <label key={s.number} className={`flex items-center gap-3 py-0.5 text-sm pointer-coarse:py-2 ${can ? 'text-neutral-200' : 'text-neutral-500'}`}>
                       <input
                         type="checkbox"
+                        className="check"
                         disabled={!can || busy || !allowed}
                         checked={can && selected.includes(s.number)}
                         onChange={(e) => setChosen(e.target.checked ? [...selected, s.number].sort((a, b) => a - b) : selected.filter((n) => n !== s.number))}
@@ -427,7 +462,7 @@ function Mine({ go }: { go: Navigate }) {
   const rows = [...first.state.data.results, ...later.rows]
   const totalPages = first.state.data.totalPages
 
-  const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString(getLanguage(), { dateStyle: 'medium' }) : '')
+  const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString(getLocale(), { dateStyle: 'medium' }) : '')
 
   return (
     <div className="space-y-4">
