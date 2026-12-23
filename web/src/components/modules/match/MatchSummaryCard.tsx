@@ -39,7 +39,7 @@ export function MatchSummaryCard({ summary, chance }: { summary: MatchSummary; c
           {chance && <p className="mt-2 text-xs text-neutral-400">{t('You chose different ones, so chance decided.')}</p>}
         </div>
       )}
-      <p className="text-xs text-neutral-500">{t('{count} rounds', { count: summary.rounds })}</p>
+      {summary.rounds > 1 && <p className="text-xs text-neutral-500">{t('{count} rounds', { count: summary.rounds })}</p>}
     </section>
   )
 }

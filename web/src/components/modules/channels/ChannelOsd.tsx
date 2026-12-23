@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { Program } from '../../../core/modules'
-import { t } from '../../../i18n'
+import { getLocale, t } from '../../../i18n'
 import { programTitle } from './programText'
 
 const SHOW_MS = 6000
 /** Longer when there is a button to press. */
 const SHOW_WITH_BUTTON_MS = 10_000
 
-const clock = (seconds: number): string => new Date(seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const clock = (seconds: number): string => new Date(seconds * 1000).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
 
 /**
  * What a television shows for a moment when the program changes (and when you tune in): what is on now and what comes next. When the

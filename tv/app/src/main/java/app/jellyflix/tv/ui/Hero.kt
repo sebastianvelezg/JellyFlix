@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import app.jellyflix.tv.AppViewModel
 import app.jellyflix.tv.R
+import app.jellyflix.tv.BannerButton
 import app.jellyflix.tv.data.MediaItem
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
@@ -89,6 +90,18 @@ fun HeroBanner(
 ) {
     var focused by remember { mutableStateOf(false) }
     val playFocus = vm.contentEntry
+    val infoFocus = remember { FocusRequester() }
+    var onButton by remember { mutableStateOf<BannerButton?>(null) }
+    // A title opened from here is also a card further down; Back must return to the button that opened it. While a page closes the
+    // remote passes over Play before it gets where it was: that is not noted (restoreTarget is still set then).
+    fun note(button: BannerButton, item: MediaItem) {
+        vm.lastFocused = item.id
+        vm.home.bannerButton = button
+    }
+    fun focusChanged(button: BannerButton, item: MediaItem, isFocused: Boolean) {
+        if (isFocused) onButton = button else if (onButton == button) onButton = null
+        if (isFocused && vm.restoreTarget == null) note(button, item)
+    }
     val scope = rememberCoroutineScope()
 
     // The remote starts on the banner's Play button (or where it was before a title page was opened from here).
@@ -99,9 +112,18 @@ fun HeroBanner(
     }
     LaunchedEffect(vm.restoreTarget, index) {
         val target = vm.restoreTarget
-        if (target != null && target == items[index].id) {
-            playFocus.requestFocusSoon()
-            vm.restoreTarget = null
+        val button = vm.home.bannerButton
+        if (target != null && button != null) {
+            val at = items.indexOfFirst { it.id == target }
+            when {
+                // It has left the banner meanwhile: its card takes the remote.
+                at < 0 -> vm.home.bannerButton = null
+                at != index -> onIndex(at)
+                else -> {
+                    (if (button == BannerButton.Info) infoFocus else playFocus).takeFocusBack { onButton == button }
+                    vm.restoreTarget = null
+                }
+            }
         }
     }
     // Load the next banner picture ahead of time so the slide changes without a blank moment.
@@ -162,15 +184,15 @@ fun HeroBanner(
                         IconTextButton(
                             R.drawable.ic_play,
                             stringResource(if (item.resumeMs > 0) R.string.resume else R.string.play),
-                            onClick = { vm.lastFocused = item.id; vm.play(item) },
+                            onClick = { note(BannerButton.Play, item); vm.play(item) },
                             primary = true,
-                            modifier = Modifier.focusRequester(playFocus).onFocusChanged { if (it.isFocused) vm.lastFocused = item.id },
+                            modifier = Modifier.focusRequester(playFocus).onFocusChanged { focusChanged(BannerButton.Play, item, it.isFocused) },
                         )
                         IconTextButton(
                             R.drawable.ic_info,
                             stringResource(R.string.hero_more_info),
-                            onClick = { vm.lastFocused = item.id; vm.open(item) },
-                            modifier = Modifier.onFocusChanged { if (it.isFocused) vm.lastFocused = item.id },
+                            onClick = { note(BannerButton.Info, item); vm.open(item) },
+                            modifier = Modifier.focusRequester(infoFocus).onFocusChanged { focusChanged(BannerButton.Info, item, it.isFocused) },
                         )
                     }
                     // Which of the titles is showing, right under the buttons.
@@ -194,6 +216,15 @@ fun HeroBanner(
             }
         }
     }
+}
+
+/** The card that should take the remote when a page closes; none while the page was opened from a banner's button. */
+val AppViewModel.cardToRestore: java.util.UUID? get() = restoreTarget.takeIf { home.bannerButton == null }
+
+/** The remote is on this card of Home or of a section. */
+fun AppViewModel.onCard(id: java.util.UUID) {
+    lastFocused = id
+    home.bannerButton = null
 }
 
 /** "2019 · 1 h 45 min · NC-17 · ★ 8.2 · Animation, Adventure" from whatever the server knows. */

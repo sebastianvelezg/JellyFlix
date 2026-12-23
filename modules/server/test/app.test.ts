@@ -160,6 +160,10 @@ describe('channels', () => {
     const auto = await call<{ created: Array<{ number: number; name: string }> }>('POST', '/v1/channels/auto', 'tok-admin', { genres: ['Action', 'Drama'], collectionIds: [], types: ['Movie'] })
     assert.deepEqual(auto.body.created.map((c) => c.name), ['Action', 'Drama'])
     assert.equal(new Set(auto.body.created.map((c) => c.number)).size, 2)
+    // The app asks for one at a time: the next one still gets a colour of its own.
+    const next = await call<{ created: Array<{ color: string }> }>('POST', '/v1/channels/auto', 'tok-admin', { genres: ['Comedy'], collectionIds: [], types: ['Movie'] })
+    const colors = [...auto.body.created, ...next.body.created].map((c) => (c as { color?: string }).color)
+    assert.equal(new Set(colors).size, 3)
   })
 
   it('previews a channel without saving it', async () => {
@@ -464,7 +468,7 @@ describe('match', () => {
 
   it('only deals the films that fit the filters, and says what they were', async () => {
     const options = await call<{ genres: string[] }>('GET', '/v1/match/options', 'tok-ben')
-    assert.deepEqual(options.body.genres, ['Action', 'Comedy', 'Drama'])
+    assert.deepEqual(options.body.genres, ['Action', 'Comedy', 'Documentary', 'Drama']) // from /Genres and from the query filters: some versions answer only one
     const comedy = await call<MatchRoomView>('POST', '/v1/match/rooms', 'tok-admin', { deckSize: 6, genre: 'Comedy' })
     assert.ok(comedy.body.deck.every((c) => c.genres.includes('Comedy')))
     assert.deepEqual(comedy.body.filters, { genre: 'Comedy' })

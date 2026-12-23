@@ -16,7 +16,7 @@ import {
   Rewind10Icon,
   VolumeIcon,
 } from '../icons'
-import { getLanguage, t } from '../../i18n'
+import { getLocale, t } from '../../i18n'
 import { PlayOnButton } from '../remote/PlayOnButton'
 import { EpisodesMenu, type EpisodesControl } from './EpisodesMenu'
 import { SettingsMenu } from './SettingsMenu'
@@ -132,9 +132,9 @@ export function Controls(p: ControlsProps) {
   const remaining = p.duration > 0 ? Math.max(0, p.duration - p.currentTime) / p.speed : 0
   const endsAt =
     remaining > 0 && !p.paused
-      ? new Date(p.now + remaining * 1000).toLocaleTimeString(getLanguage(), { hour: 'numeric', minute: '2-digit' })
+      ? new Date(p.now + remaining * 1000).toLocaleTimeString(getLocale(), { hour: 'numeric', minute: '2-digit' })
       : null
-  const labelState = { currentTime: p.currentTime, duration: p.duration, speed: p.speed, now: p.now, locale: getLanguage() }
+  const labelState = { currentTime: p.currentTime, duration: p.duration, speed: p.speed, now: p.now, locale: getLocale() }
   const leftLabel = timeLabelText(p.timeLabels.left, labelState)
   const rightLabel = timeLabelText(p.timeLabels.right, labelState)
   // The text "Ends at" below is only for a viewer who did not put the time it ends at beside the bar.

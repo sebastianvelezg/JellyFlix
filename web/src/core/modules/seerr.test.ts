@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ModulesClient } from './client'
-import { canAskFor, canAskForMore, seerrMe, seerrMyRequests, seerrPosterUrl, seerrRequest, seerrSearch, seerrTitle } from './seerr'
+import { canAskFor, canAskForMore, seerrMe, seerrMyRequests, seerrBackdropUrl, seerrPosterUrl, seerrRequest, seerrSearch, seerrTitle } from './seerr'
 
 function client(): ModulesClient & { get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> } {
   return { baseUrl: 'http://m.test', get: vi.fn(async () => ({})), post: vi.fn(async () => ({})), put: vi.fn(), del: vi.fn() } as never
@@ -31,7 +31,11 @@ describe('the Seerr calls', () => {
 describe('what is built from an answer', () => {
   it('makes a poster address only from a plain TMDb path', () => {
     expect(seerrPosterUrl('/abc.jpg')).toBe('https://image.tmdb.org/t/p/w342/abc.jpg')
-    for (const bad of [undefined, '', 'abc.jpg', '//evil.test/x.jpg', '/../x.jpg', 'https://evil.test/x.jpg', '/a/b.jpg']) expect(seerrPosterUrl(bad)).toBeNull()
+    expect(seerrBackdropUrl('/abc.jpg')).toBe('https://image.tmdb.org/t/p/w1280/abc.jpg')
+    for (const bad of [undefined, '', 'abc.jpg', '//evil.test/x.jpg', '/../x.jpg', 'https://evil.test/x.jpg', '/a/b.jpg']) {
+      expect(seerrPosterUrl(bad)).toBeNull()
+      expect(seerrBackdropUrl(bad)).toBeNull()
+    }
   })
 
   it('knows when a title, or some of a series, can be asked for', () => {

@@ -1,17 +1,17 @@
 import { useCallback, useMemo } from 'react'
 import { type PlayHistory, type Session, type WatchStats } from '../core'
 import { buildStats, getPlayHistory, getWatchedTitles } from '../core/extra'
-import { getLanguage, t } from '../i18n'
+import { getLocale, t } from '../i18n'
 import { BackIcon } from './icons'
 import { StateMessage } from './StateMessage'
 import { useAsync } from './useAsync'
 
-const number = (n: number) => n.toLocaleString(getLanguage())
+const number = (n: number) => n.toLocaleString(getLocale())
 
 /** "Oct" for "2026-10". */
 function monthName(key: string): string {
   const [year, month] = key.split('-').map(Number)
-  return new Date(year as number, (month as number) - 1, 1).toLocaleDateString(getLanguage(), { month: 'short' })
+  return new Date(year as number, (month as number) - 1, 1).toLocaleDateString(getLocale(), { month: 'short' })
 }
 
 function Figure({ label, value, unit }: { label: string; value: string; unit?: string }) {
@@ -85,7 +85,7 @@ function played(seconds: number): string {
 
 function weekdayName(day: number): string {
   // 7 January 2024 was a Sunday.
-  return new Date(2024, 0, 7 + day).toLocaleDateString(getLanguage(), { weekday: 'short' })
+  return new Date(2024, 0, 7 + day).toLocaleDateString(getLocale(), { weekday: 'short' })
 }
 
 /** One row of bars: [values] drawn side by side, each with its own label under it (empty for the ones left unnamed). */
@@ -114,7 +114,6 @@ function Bars({ values, labels, describe }: { values: number[]; labels: string[]
  * you watch at, and on which devices. It only starts from the day the plugin was installed, which the page says.
  */
 function Recorded({ history }: { history: PlayHistory }) {
-  const language = getLanguage()
   if (history.plays === 0) {
     return (
       <section aria-label={t('Recorded by Playback Reporting')} className="glass rounded-2xl p-4 sm:p-5">
@@ -134,7 +133,7 @@ function Recorded({ history }: { history: PlayHistory }) {
         <p className="mt-1 text-xs text-neutral-500">
           {history.since
             ? t('Real time played, noted by the plugin on your server since {date} (the server’s clock). Earlier viewing is not in it.', {
-                date: new Date(`${history.since}T12:00:00`).toLocaleDateString(language, { dateStyle: 'medium' }),
+                date: new Date(`${history.since}T12:00:00`).toLocaleDateString(getLocale(), { dateStyle: 'medium' }),
               })
             : t('Real time played, noted by the plugin on your server.')}
         </p>

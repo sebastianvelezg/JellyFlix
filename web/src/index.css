@@ -204,8 +204,27 @@ p {
     color: #eceef4;
   }
   .chip {
-    @apply inline-flex items-center rounded-full border border-white/10 bg-white/[.06] px-2.5 py-0.5 text-xs font-medium text-neutral-300;
+    @apply inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[.06] px-2.5 py-0.5 text-xs font-medium text-neutral-300;
   }
+  .chip > svg {
+    @apply h-3.5 w-3.5;
+  }
+  /* Something to pick with a tap, one or several of a few: a label around a checkbox, or a button with aria-checked or aria-pressed. */
+  .choice {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[.14] px-4 py-2 text-sm text-neutral-300 transition hover:border-white/30 hover:text-white pointer-coarse:min-h-11;
+  }
+  .choice[aria-checked='true'],
+  .choice[aria-pressed='true'],
+  .choice:has(input:checked) {
+    @apply border-[var(--color-accent)] bg-[var(--color-accent)]/20 text-white;
+  }
+  .choice:has(input:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-[var(--color-accent)];
+  }
+  .check {
+    @apply h-4 w-4 shrink-0 accent-[var(--color-accent)];
+  }
+
   .chip-accent {
     @apply inline-flex items-center rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-accent)];
   }
@@ -428,6 +447,26 @@ input[type='search']::-webkit-search-cancel-button {
 .music-range:hover::-moz-range-thumb,
 .music-range:focus-visible::-moz-range-thumb {
   transform: scale(1);
+}
+
+/* A finger has nothing to hover with: the handle is always there, and the bar is thick enough to see where to take it. */
+@media (pointer: coarse) {
+  .music-range {
+    height: 2rem;
+  }
+  .music-range::-webkit-slider-runnable-track {
+    height: 5px;
+  }
+  .music-range::-moz-range-track {
+    height: 5px;
+  }
+  .music-range::-webkit-slider-thumb {
+    margin-top: -5px;
+    transform: scale(1);
+  }
+  .music-range::-moz-range-thumb {
+    transform: scale(1);
+  }
 }
 
 /* Subtitle lines on a dark box (an option in the player's menu) instead of a shadow. */

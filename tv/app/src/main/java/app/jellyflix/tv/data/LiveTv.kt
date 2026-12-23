@@ -18,6 +18,9 @@ data class TvProgram(
     fun progressAt(nowMs: Long): Float = ((nowMs - startMs).toFloat() / (endMs - startMs).coerceAtLeast(1)).coerceIn(0f, 1f)
 }
 
+/** The programme as a guide draws it, which counts in seconds. */
+fun TvProgram.toEpg(): EpgProgram = EpgProgram(id = id.toString(), start = startMs / 1000, end = endMs / 1000, title = title, note = episodeTitle)
+
 /** A channel's name without what playlists put in it (their quality and notes), and those parts apart. */
 data class ChannelName(val title: String, val tags: List<String>)
 
@@ -85,9 +88,6 @@ data class TvChannel(val item: MediaItem, val number: String?, val now: TvProgra
     /** What is on at [nowMs]: the programme the server gave, unless it has ended since. */
     fun onAt(nowMs: Long): TvProgram? = now?.takeIf { it.isOn(nowMs) }
 }
-
-/** The programme that comes right after the one on at [nowMs] (the first one that starts later), or null. */
-fun nextProgram(programs: List<TvProgram>, nowMs: Long): TvProgram? = programs.filter { it.startMs > nowMs }.minByOrNull { it.startMs }
 
 /** The channel [step] places from [currentId] in [channels], going round at the ends; null when there is nowhere to go. */
 fun neighbourChannel(channels: List<TvChannel>, currentId: UUID, step: Int): TvChannel? {

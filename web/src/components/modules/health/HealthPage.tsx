@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '../../../core'
 import { getLibraryHealth, HEALTH_ORDER, HEALTH_POLL_MS, isScanning, type HealthCheck, type HealthCheckId, type HealthIssue, type LibraryHealth } from '../../../core/modules'
-import { getLanguage, t, tr } from '../../../i18n'
+import { getLanguage, getLocale, t, tr } from '../../../i18n'
+import { CheckIcon } from '../../icons'
 import { StateMessage } from '../../StateMessage'
 import type { Navigate } from '../../route'
 import { errorText } from '../../useAsync'
@@ -30,12 +31,14 @@ function Issue({ issue, go }: { issue: HealthIssue; go: Navigate }) {
 function Check({ check, go }: { check: HealthCheck; go: Navigate }) {
   const text = TEXT[check.id]
   return (
-    <section aria-label={t(text.title)} className="glass rounded-2xl p-4">
-      <h2 className="flex items-baseline gap-2 text-base font-semibold text-white">
+    <section aria-label={t(text.title)} className="glass rounded-2xl p-5">
+      <h2 className="flex items-center gap-3 text-lg font-semibold text-white">
+        <span className={`flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-sm font-semibold tabular-nums ${check.count === 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
+          {check.count === 0 ? <CheckIcon /> : check.count}
+        </span>
         {t(text.title)}
-        <span className={check.count === 0 ? 'text-sm font-normal text-emerald-300' : 'text-sm font-normal text-amber-300'}>{check.count}</span>
       </h2>
-      <p className="mt-1 text-xs text-neutral-400">{t(text.hint)}</p>
+      <p className="mt-2 text-sm leading-relaxed text-neutral-400">{t(text.hint)}</p>
       {check.count === 0 ? (
         <p className="mt-3 text-sm text-neutral-300">{t('Nothing found.')}</p>
       ) : (
@@ -84,8 +87,9 @@ export function HealthPage({ go }: { session: Session; go: Navigate }) {
   }
   if (scan.status === 'scanning') {
     return (
-      <p role="status" className="py-16 text-center text-neutral-400">
-        {scan.scanned > 0 ? t('Scanning the library… {count} items read.', { count: scan.scanned.toLocaleString(getLanguage()) }) : t('Scanning the library…')}
+      <p role="status" className="flex flex-col items-center gap-5 py-20 text-center text-neutral-300">
+        <span aria-hidden="true" className="skeleton h-1.5 w-56 rounded-full" />
+        {scan.scanned > 0 ? t('Scanning the library… {count} items read.', { count: scan.scanned.toLocaleString(getLocale()) }) : t('Scanning the library…')}
       </p>
     )
   }
@@ -102,14 +106,14 @@ export function HealthPage({ go }: { session: Session; go: Navigate }) {
   const ordered = HEALTH_ORDER.map((id) => data.checks.find((c) => c.id === id)).filter((c): c is HealthCheck => !!c)
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3 text-sm text-neutral-300">
-        <span>{t('Scanned {count} items.', { count: data.scanned.toLocaleString(getLanguage()) })}</span>
-        <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={retry}>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-300">
+        <span>{t('Scanned {count} items.', { count: data.scanned.toLocaleString(getLocale()) })}</span>
+        <button type="button" className="btn" onClick={retry}>
           {t('Scan again')}
         </button>
       </div>
       {data.truncated && <p role="status" className="text-sm text-amber-300">{t('The library is bigger than one scan reads: only the first items were checked.')}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         {ordered.map((check) => (
           <Check key={check.id} check={check} go={go} />
         ))}

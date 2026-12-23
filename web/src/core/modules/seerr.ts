@@ -12,6 +12,11 @@ export function seerrPosterUrl(path: string | undefined): string | null {
   return path && /^\/[A-Za-z0-9._-]{1,120}$/.test(path) ? `https://image.tmdb.org/t/p/w342${path}` : null
 }
 
+/** The same for the wide picture behind a title's page. */
+export function seerrBackdropUrl(path: string | undefined): string | null {
+  return seerrPosterUrl(path)?.replace('/w342/', '/w1280/') ?? null
+}
+
 /** Whether a title can still be asked for as a whole: nothing of it is in the library or on its way. */
 export const canAskFor = (status: SeerrStatus): boolean => status === 'none'
 

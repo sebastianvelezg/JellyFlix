@@ -1,5 +1,8 @@
 package app.jellyflix.tv.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.tv.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -78,12 +81,13 @@ fun SongRow(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
-            Text(
-                if (current) "♪" else number.toString(),
-                fontSize = TypeSize.Body,
-                color = if (current) Palette.Accent else Palette.TextDim,
-                modifier = Modifier.width(28.dp),
-            )
+            Box(Modifier.width(28.dp)) {
+                if (current) {
+                    Icon(painterResource(R.drawable.ic_nav_music), contentDescription = stringResource(R.string.music_playing_now), tint = Palette.Accent, modifier = Modifier.size(20.dp))
+                } else {
+                    Text(number.toString(), fontSize = TypeSize.Body, color = Palette.TextDim)
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(song.name, fontSize = TypeSize.Body, color = if (current) Palette.Accent else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!hideArtist) Text(

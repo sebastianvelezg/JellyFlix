@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { formatList, parseList } from '../../core'
-import { t } from '../../i18n'
+import { getLocale, t } from '../../i18n'
 import { errorText } from '../useAsync'
 
 /** A labelled text control with its hint and its error tied to it. */
@@ -111,4 +111,4 @@ export function adminErrorText(e: unknown): string {
 }
 
 /** Dates in the person's language, short. */
-export const when = (at: number): string => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+export const when = (at: number): string => new Date(at).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })

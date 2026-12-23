@@ -3,8 +3,8 @@ package app.jellyflix.tv.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +33,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
@@ -48,6 +53,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 // The parts a title is shown with on Home's banner, the libraries' banners and a title's own page, so all three look alike.
 
@@ -71,16 +77,17 @@ fun IconTextButton(
 }
 
 /**
- * A round button with only a picture, for the actions beside Play (watched, favourite, trailer…). Its name is said by [onFocus] so the
- * page can show it under the row while the remote is on it. [on] draws it in the accent colour: the title is a favourite, is watched…
+ * A round button with only a picture, for the actions beside Play (watched, favourite, trailer…). Its name shows
+ * under it while the remote is on it. [on] draws it in the accent colour: the title is a favourite, is watched…
  */
 @Composable
 fun ActionIcon(
     icon: Int,
     label: String,
     onClick: () -> Unit,
-    onFocus: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    /** Where the page shows the name instead, when there is no room for it under the button; null while the remote is elsewhere. */
+    onFocus: ((String?) -> Unit)? = null,
     on: Boolean = false,
     primary: Boolean = false,
     diameter: Dp = ButtonSize.Large.height,
@@ -90,7 +97,7 @@ fun ActionIcon(
     var focused by remember { mutableStateOf(false) }
     // Pressed, the button changes its own name ("Add to favourites" becomes "Remove from favourites"): say the new one at once,
     // not only when the remote next comes to it.
-    LaunchedEffect(label) { if (focused) onFocus(label) }
+    LaunchedEffect(label) { if (focused) onFocus?.invoke(label) }
     // A short swell when its state flips, so the change shows on the button itself and not only in its name.
     val pulse = remember { Animatable(1f) }
     var settled by remember { mutableStateOf(false) }
@@ -102,21 +109,54 @@ fun ActionIcon(
             pulse.animateTo(1f, motion(Motion.Fast))
         }
     }
-    TvIconButton(
-        icon,
-        description = label,
-        onClick = onClick,
-        modifier = modifier
-            .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
-            .onFocusChanged {
-                focused = it.isFocused
-                onFocus(if (it.isFocused) label else null)
-            },
-        on = on,
-        primary = primary,
-        diameter = diameter,
-        badge = badge,
-        mirrored = mirrored,
+    Box {
+        TvIconButton(
+            icon,
+            description = label,
+            onClick = onClick,
+            modifier = modifier
+                .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
+                .onFocusChanged {
+                    focused = it.isFocused
+                    onFocus?.invoke(if (it.isFocused) label else null)
+                },
+            on = on,
+            primary = primary,
+            diameter = diameter,
+            badge = badge,
+            mirrored = mirrored,
+        )
+        if (focused && onFocus == null) NameUnder(label, diameter)
+    }
+}
+
+/**
+ * A button's name right under it, centred on it, taking no room of its own: the row keeps still as the remote goes along it. Near the
+ * edge of the screen it moves in as far as it has to.
+ */
+@Composable
+private fun NameUnder(text: String, diameter: Dp) {
+    val screen = LocalWindowInfo.current.containerSize.width
+    Text(
+        text,
+        fontSize = TypeSize.Small,
+        fontWeight = FontWeight.Medium,
+        color = Color.White,
+        maxLines = 1,
+        softWrap = false,
+        // The button already says its name to a screen reader.
+        modifier = Modifier.clearAndSetSemantics { }.layout { words, _ ->
+            val name = words.measure(Constraints())
+            layout(0, 0) {
+                val button = diameter.roundToPx()
+                val margin = 24.dp.roundToPx()
+                val at = coordinates?.positionInRoot()?.x?.roundToInt() ?: 0
+                val centred = (button - name.width) / 2
+                val least = margin - at
+                val x = centred.coerceIn(least, (screen - margin - name.width - at).coerceAtLeast(least))
+                name.place(x, button + 10.dp.roundToPx())
+            }
+        },
     )
 }
 
@@ -167,12 +207,12 @@ fun TitleArt(item: MediaItem, maxWidth: Dp = 460.dp, maxHeight: Dp = 120.dp, tex
 }
 
 /**
- * The facts of a title on one line: year, length, the age rating in a frame, the score, the genres, and for a movie the time it would
- * end if started now. "2024 · 1 h 48 min · [R] · ★ 6.8 · Thriller, Drama".
+ * The facts of a title on one line: year, length, the age rating in a frame, the score, for a movie the time it would end if started
+ * now, and the genres. "2024 · 1 h 48 min · [R] · ★ 6.8 · Ends at 23:41 · Thriller, Drama". What does not fit (long genres, large
+ * text) is left out whole, from the end: half a word or half a time says nothing.
  */
 @Composable
 fun TitleMeta(item: MediaItem, modifier: Modifier = Modifier, genres: Int = 3, endsAt: Boolean = false) {
-    val dot = @Composable { Text("·", fontSize = TypeSize.Body, color = Palette.TextDim) }
     val parts = buildList<@Composable () -> Unit> {
         if (item.kind != BaseItemKind.EPISODE) item.year?.let { add { MetaText(it.toString()) } }
         item.runtimeMinutes?.let { minutes ->
@@ -181,15 +221,24 @@ fun TitleMeta(item: MediaItem, modifier: Modifier = Modifier, genres: Int = 3, e
         }
         item.officialRating?.let { add { MetaTag(it) } }
         item.rating?.let { add { MetaText("★ " + "%.1f".format(it)) } }
-        if (item.genres.isNotEmpty() && genres > 0) add { MetaText(item.genres.take(genres).joinToString(", ")) }
         if (endsAt && item.kind != BaseItemKind.SERIES) endsAtLabel(item)?.let { add { MetaText(it) } }
     }
-    if (parts.isEmpty()) return
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.S)) {
-        parts.forEachIndexed { i, part ->
-            if (i > 0) dot()
-            part()
+    val kinds = item.genres.take(genres)
+    if (parts.isEmpty() && kinds.isEmpty()) return
+    FlowRow(modifier, maxLines = 1, itemVerticalAlignment = Alignment.CenterVertically) {
+        parts.forEachIndexed { i, part -> MetaPart(dot = i > 0, part) }
+        kinds.forEachIndexed { i, genre ->
+            if (i == 0) MetaPart(dot = parts.isNotEmpty()) { MetaText(genre) } else MetaText(", $genre")
         }
+    }
+}
+
+/** One fact, with the dot that parts it from the one before, so the two come and go together. */
+@Composable
+private fun MetaPart(dot: Boolean, content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (dot) Text("·", fontSize = TypeSize.Body, color = Palette.TextDim, modifier = Modifier.padding(horizontal = Space.S))
+        content()
     }
 }
 

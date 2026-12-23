@@ -125,7 +125,6 @@
     <string name="live_empty">This account has no channels. Add a tuner or a channel list in Jellyfin and they will appear here.</string>
     <string name="live_no_favorites">You have no favorite channels yet. Long-press a channel to add one.</string>
     <string name="live_no_info">No programme information</string>
-    <string name="live_next">Next: %1$s, %2$s</string>
     <string name="player_live">LIVE</string>
     <string name="nav_books">Books</string>
     <string name="row_new_books">New books</string>
@@ -203,7 +202,6 @@
     <string name="music_timed_denied">Only a server administrator can save lyrics</string>
     <string name="music_timed_failed">Could not look for timed lyrics</string>
     <string name="music_up_next">Up next</string>
-    <string name="music_close">Close</string>
     <string name="menu_open">Open</string>
     <string name="menu_start_over">Start over</string>
     <string name="menu_mark_watched">Mark as watched</string>
@@ -469,7 +467,6 @@
     <string name="stats_open">Your stats</string>
     <string name="stats_open_note">What you have watched, worked out on this TV.</string>
     <string name="stats_title">Your stats</string>
-    <string name="stats_back">Back</string>
     <string name="stats_note">Worked out on this TV from what your server already knows. Nothing is sent anywhere.</string>
     <string name="stats_hours">%1$.1f hours watched</string>
     <string name="stats_movies">%1$d movies</string>
@@ -548,18 +545,14 @@
     <string name="modules_subtitle">Extras that run on your own modules container. Nothing here changes the rest of the app.</string>
     <string name="modules_retro_title">Retro TV</string>
     <string name="modules_retro_text">Channels made from your own library, with a guide. Tune in and it is already running, at the right minute.</string>
-    <string name="modules_retro_action">Open the channels</string>
     <string name="modules_match_title">Match</string>
-    <string name="modules_match_text">Choose what to watch together. This screen shows a QR code; everybody swipes films on their own phone, and this screen plays the winner.</string>
-    <string name="modules_match_action">Start a Match</string>
+    <string name="modules_match_text">Choose what to watch together. Everybody votes on the same films, passing this remote around or on their own phones.</string>
     <string name="modules_seerr_title">Seerr</string>
     <string name="modules_seerr_text">Look up movies and series your library does not have yet and ask for them, with your own Seerr account and its limits.</string>
-    <string name="modules_seerr_action">Search and request</string>
     <string name="seerr_search_hint">Search for a movie or series</string>
     <string name="seerr_my_requests">My requests</string>
     <string name="seerr_intro">Type a title and press Search on the keyboard.</string>
     <string name="seerr_nothing">Nothing found.</string>
-    <string name="seerr_more">More results</string>
     <string name="seerr_request">Request it</string>
     <string name="seerr_request_rest">Request the rest</string>
     <string name="seerr_requested">Requested: %1$s</string>
@@ -586,7 +579,6 @@
     <string name="modules_program_unavailable">Program not available</string>
     <string name="modules_channel_unavailable">This channel is showing something your account cannot watch right now.</string>
     <string name="modules_nothing_on">Nothing on right now.</string>
-    <string name="modules_next_at">Next at %1$s: %2$s</string>
     <string name="modules_working">Working…</string>
     <string name="modules_player_previous">Previous</string>
     <string name="modules_player_start_over">Start over</string>
@@ -607,9 +599,8 @@
     <string name="modules_guide_live">Live</string>
     <string name="modules_guide_watching">Watching</string>
     <string name="match_title">What are we watching tonight?</string>
-    <string name="match_intro">This screen shows a QR code. Everybody joins with their own phone and account, swipes films there, and this screen plays the winner.</string>
-    <string name="match_choose">Choose what to watch</string>
-    <string name="match_resume">Resume the Match %1$s</string>
+    <string name="match_intro">Everybody votes on the same films, and the one you all like plays here.</string>
+    <string name="match_resume">With your phones, %1$s</string>
     <string name="match_feel">What do you feel like?</string>
     <string name="match_genre">Genre</string>
     <string name="match_decade">Decade</string>
@@ -639,8 +630,8 @@
     <string name="match_choosing_title">Choose your favourite</string>
     <string name="match_everybody_swipes">Everybody swipes on their own phone.</string>
     <string name="match_choosing">Everybody chooses a favourite on their own phone.</string>
-    <string name="match_it_is">IT IS A MATCH</string>
-    <string name="match_chance">CHANCE DECIDED</string>
+    <string name="match_it_is">It’s a match</string>
+    <string name="match_chance">Chance decided</string>
     <string name="match_play">Play on this TV</string>
     <string name="match_open_series">Open the series</string>
     <string name="match_series">Series</string>
@@ -659,13 +650,13 @@
     <string name="modules_match_done_title">It is a match: %1$s</string>
     <string name="settings_tab_modules">Modules</string>
     <string name="modules_set_intro">The optional modules container adds retro TV channels and Match. Leave the address empty and the app never looks for it.</string>
-    <string name="modules_set_address">Modules container address (for example 192.168.x.x:8097)</string>
-    <string name="modules_set_web">Web app address, for the QR code of a Match (for example 192.168.x.x:8080)</string>
+    <string name="modules_set_address">Modules container address</string>
+    <string name="modules_set_web">Web app address, for the QR code of a Match</string>
     <string name="modules_set_save">Save and check</string>
     <string name="modules_set_use">Use %1$s</string>
     <string name="modules_set_none">No address is set: the app does not look for modules.</string>
     <string name="modules_set_checking">Checking…</string>
-    <string name="modules_set_ready">Connected (version %1$s). The Modules section is in the top bar.</string>
+    <string name="modules_set_ready">Connected (version %1$s). The Modules section is in the menu.</string>
     <string name="modules_set_absent">Nothing answers at that address, or it is not a modules container.</string>
     <string name="modules_set_incompatible">The container (version %1$s) and this app do not speak the same version. Update both to the latest release.</string>
 
@@ -726,7 +717,7 @@
     <string name="still_stop">Stop</string>
     <string name="still_stopped">Stopped: nobody answered.</string>
     <string name="still_off">Never</string>
-    <string name="still_after">After %1$d titles in a row</string>
+    <string name="still_after">%1$d titles</string>
     <string name="settings_still">Ask “Are you still watching?”</string>
     <string name="settings_still_note">When titles keep starting by themselves, the next one waits for you and playback stops if nobody answers. Choosing a title yourself starts the count again. The sleep timer is in the player.</string>
     <string name="player_sleep">Sleep timer</string>
@@ -772,17 +763,11 @@
 
     <!-- Match: couch mode -->
     <string name="match_player_n">Player %1$d</string>
-    <string name="match_who">Who is playing</string>
-    <string name="match_who_phones">On their phones</string>
-    <string name="match_who_couch">%1$d on this sofa</string>
     <string name="match_couch_pass">Pass the remote to %1$s</string>
     <string name="match_couch_turn">Turn %1$d of %2$d. The others look away.</string>
     <string name="match_couch_ready">I have the remote</string>
-    <string name="match_couch_turn_of">%1$s – turn %2$d of %3$d</string>
-    <string name="match_couch_left">%1$d films left for you</string>
     <string name="match_couch_like">I would watch it</string>
     <string name="match_couch_pass_card">Not this one</string>
-    <string name="match_couch_choose">My favourite</string>
 
     <!-- Finding servers and several servers -->
     <string name="signin_found">Found on your network</string>
@@ -793,4 +778,38 @@
     <string name="menu_place_top">At the top</string>
     <string name="ends_at">Ends at %1$s</string>
     <string name="episodes_title">Episodes</string>
+    <string name="modules_match_waiting">A Match is waiting for you</string>
+    <string name="match_start_sofa">With this remote</string>
+    <string name="match_start_sofa_text">Pass it around: each person votes in turn while the others look away.</string>
+    <string name="match_start_phones">With your phones</string>
+    <string name="match_start_phones_text">Scan a code on this screen and everybody votes at the same time.</string>
+    <string name="match_waiting_title">Go on where you left off</string>
+    <string name="match_resume_sofa">With this remote, %1$d people</string>
+    <string name="match_people">How many people</string>
+    <string name="match_couch_begin">Start</string>
+    <string name="match_try_again">Try again</string>
+    <string name="match_couch_place">%1$s: %2$d of %3$d</string>
+    <string name="match_place">%1$d of %2$d</string>
+    <string name="match_undo">Undo the last one</string>
+    <string name="match_cannot_agree_short">We cannot agree</string>
+    <string name="match_couch_pick_text">%1$s, choose one. The others look away.</string>
+    <string name="guide_watch_channel">Watch %1$s now</string>
+    <string name="guide_about">About this title</string>
+    <string name="modules_next_at">Next at %1$s: %2$s</string>
+    <plurals name="modules_channels_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <string name="music_position">Position in the song</string>
+    <string name="player_slow">This is taking longer than usual. Press Back to leave.</string>
+    <string name="error_play_unopened">The server could not open this video. Check that its file and its drive are still there.</string>
+    <string name="music_playing_now">Playing now</string>
+    <string name="settings_words_sound">audio sound volume dolby surround</string>
+    <string name="settings_words_picture">video picture 4K hertz stutter bandwidth internet</string>
+    <string name="settings_words_series">series episodes binge asleep</string>
+    <string name="settings_words_menu">menu side rail sections tabs</string>
+    <string name="settings_words_size">letters font big small zoom</string>
+    <string name="settings_words_lock">password code lock children parents</string>
+    <string name="settings_words_edge">overscan cut off borders edge</string>
+    <string name="settings_search_hint">Press OK and type a word: subtitles, audio, PIN…</string>
 </resources>

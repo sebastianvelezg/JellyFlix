@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { getPlayable, type Movie, type PlaybackPlan, type Session } from '../../../core'
+import { getPlayable, stopReported, type Movie, type PlaybackPlan, type Session } from '../../../core'
 import {
   behindLive,
   channelWindow,
@@ -16,7 +16,7 @@ import {
   type Program,
 } from '../../../core/modules'
 import { doneWatching, markWatching, noteWatched, PENDING_SAVE_EVERY_SECONDS, restoreLeftOver } from '../../../platform/web/channelPending'
-import { t } from '../../../i18n'
+import { getLocale, t } from '../../../i18n'
 import { ChannelDownIcon, ChannelUpIcon, GuideIcon, NextEpisodeIcon, PreviousProgramIcon, StartOverIcon } from '../../icons'
 import { iconButton, type ChannelChrome } from '../../player/Controls'
 import { prepareStream } from '../../player/prepareStream'
@@ -38,14 +38,14 @@ const SHOW_NUMBER_MS = 3500
 /** The programs ahead of the viewer that are kept, and when more are asked for. */
 const KEEP_AHEAD = 8
 const TOP_UP_AT = 3
-/** A program left this long after it stopped is tidied (the player reports its own stop first). */
+/** A program left is tidied after this long: by then the player has sent its own stop report, and that one is waited for. */
 const TIDY_DELAY_MS = 1500
 /** The next program is got ready (its title and how to play it) when this little of the one in view is left. */
 const PREPARE_AHEAD_SECONDS = 45
 /** Joining a program that is already this far along is worth a word (and an offer to start it over). */
 const JOIN_NOTICE_SECONDS = 60
 
-const clock = (seconds: number): string => new Date(seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const clock = (seconds: number): string => new Date(seconds * 1000).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
 
 /** True when a key press is meant for a text box, not for the player. */
 const typing = (target: EventTarget | null): boolean => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
@@ -158,8 +158,10 @@ export function ChannelPlayer({
       return
     }
     let cancelled = false
-    played.current = 0
-    lastSaved.current = 0
+    // A program is joined where it is, and Jellyfin is told that place as soon as the player opens. Starting from 0 here, leaving before
+    // the picture came looked like progress made on another device, and the title stayed in "Continue watching".
+    played.current = placeRef.current?.seek ?? 0
+    lastSaved.current = played.current
     // A program that was got ready ahead of time starts without asking the server again.
     const early = ahead.current?.key === programKey ? ahead.current : null
     ahead.current = null
@@ -169,6 +171,7 @@ export function ChannelPlayer({
         if (cancelled) return
         resume.current = { itemId: found.id, ticks: found.resumeTicks, runtime: current.runtime }
         markWatching(session.userId, found.id, found.resumeTicks, current.runtime)
+        noteWatched(session.userId, found.id, played.current)
         setMovie(found)
         setPrepared(early ? { plan: early.plan, nonce } : null)
       })
@@ -185,7 +188,12 @@ export function ChannelPlayer({
       setPrepared(null)
       if (left) {
         const playedNow = played.current
-        window.setTimeout(() => void restoreResumePosition(session, left.itemId, left.ticks, playedNow, left.runtime).finally(() => doneWatching(session.userId, left.itemId)), TIDY_DELAY_MS)
+        const tidy = async () => {
+          await stopReported(left.itemId)
+          await restoreResumePosition(session, left.itemId, left.ticks, playedNow, left.runtime)
+          doneWatching(session.userId, left.itemId)
+        }
+        window.setTimeout(() => void tidy(), TIDY_DELAY_MS)
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

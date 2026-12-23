@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startMockJellyfin, type MockServer } from '../../test/mock/mockJellyfin'
 import { connect } from './auth'
 import type { Session } from './jellyfin'
-import { controlDevice, getRemoteDevices, playOnDevice, seekDevice, type RemoteDevice } from './remote'
+import { controlDevice, describePlaying, getRemoteDevices, playOnDevice, seekDevice, type RemoteDevice } from './remote'
 
 let mock: MockServer
 beforeAll(async () => {
@@ -54,5 +54,16 @@ describe('remote control', () => {
     mock.remoteLog.length = 0
     await playOnDevice(session, 'tv-session', 'm0002')
     expect(mock.remoteLog).toEqual(['tv-session play m0002 from 0'])
+  })
+
+  it('says what plays: a series by its name with the episode under it, a song with who sings, a film alone', () => {
+    const at = 'http://server'
+    const episode = { Id: 'e', Name: 'Pilot', SeriesName: 'The Show', Type: 'Episode', ParentIndexNumber: 1, IndexNumber: 2, SeriesId: 's', SeriesPrimaryImageTag: 'st' } as const
+    expect(describePlaying(at, episode)).toMatchObject({ title: 'The Show \u00b7 Pilot', name: 'The Show', detail: 'S1 E2 \u00b7 Pilot', hasNext: true })
+    expect(describePlaying(at, episode).imageUrl).toContain('/Items/s/Images/Primary')
+    const song = { Id: 't', Name: 'Song', Type: 'Audio', MediaType: 'Audio', Artists: ['Ana', 'Luis'], AlbumId: 'a', AlbumPrimaryImageTag: 'at' } as const
+    expect(describePlaying(at, { ...song, Artists: [...song.Artists] })).toMatchObject({ name: 'Song', detail: 'Ana, Luis', hasNext: true })
+    const film = describePlaying(at, { Id: 'm', Name: 'Film', Type: 'Movie' })
+    expect(film).toEqual({ title: 'Film', name: 'Film', detail: '', imageUrl: null, hasNext: false })
   })
 })

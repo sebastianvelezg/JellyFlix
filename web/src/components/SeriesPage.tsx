@@ -306,6 +306,7 @@ function Episodes({
                 key={s.id}
                 type="button"
                 role="tab"
+                aria-label={seasonProgress(s)?.complete ? `${s.name}, ${t('Watched')}` : undefined}
                 aria-selected={s.id === season.id}
                 onClick={() => setChosen(s.id)}
                 className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition pointer-coarse:py-3 ${
@@ -315,7 +316,11 @@ function Episodes({
                 }`}
               >
                 {s.name}
-                {seasonProgress(s)?.complete && <span aria-hidden="true" className="ml-1.5 text-[var(--color-accent)]">✓</span>}
+                {seasonProgress(s)?.complete && (
+                  <span aria-hidden="true" className="ml-1.5 inline-block align-text-bottom text-[var(--color-accent)] [&_svg]:size-4">
+                    <CheckIcon />
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -2,6 +2,7 @@ package app.jellyflix.tv.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,11 +27,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,10 +59,10 @@ import app.jellyflix.tv.data.AlbumSort
 @Composable
 fun MusicScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.loadMusic() }
-    // Going back up (to this row or the top bar) shows the first card whole, not cut off at the top.
+    // Going back up to this row shows the first card whole, not cut off at the top. Opening the side menu leaves the page where it is.
     var choicesFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(vm.topBarFocused, choicesFocused) {
-        if (vm.musicView == MusicView.Overview && (vm.topBarFocused || choicesFocused)) vm.musicHome.list.animateScrollToItem(0)
+    LaunchedEffect(choicesFocused) {
+        if (vm.musicView == MusicView.Overview && choicesFocused) vm.musicHome.list.animateScrollToItem(0)
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.L)) {
         Row(
@@ -90,19 +92,21 @@ fun MusicScreen(vm: AppViewModel) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Overview(vm: AppViewModel) {
     val home = vm.musicHome
-    LazyColumn(
-        state = home.list,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = Space.XXXL),
-        verticalArrangement = Arrangement.spacedBy(Space.XL),
-    ) {
-        item(key = "hero") { MusicHero(vm, home.pick) }
-        albumRow(vm, R.string.music_jump_back, home.jumpBack)
-        albumRow(vm, R.string.music_new, home.newAlbums)
-        albumRow(vm, R.string.music_try, home.tryThese)
+    // As on Home: a row stops with its title in sight right below the tabs, never with the row above it cut in half.
+    val density = LocalDensity.current
+    val spec = remember(density) { with(density) { KeepBelowTop(48.dp.toPx(), 72.dp.toPx()) } }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+        LazyColumn(state = home.list, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.XL)) {
+            item(key = "hero") { MusicHero(vm, home.pick) }
+            albumRow(vm, R.string.music_jump_back, home.jumpBack)
+            albumRow(vm, R.string.music_new, home.newAlbums)
+            albumRow(vm, R.string.music_try, home.tryThese)
+            endRoom()
+        }
     }
 }
 
@@ -115,6 +119,7 @@ private fun MusicHero(vm: AppViewModel, pick: Pick<Album>) {
     val album = (pick as? Pick.Ready)?.value
     Box(
         Modifier
+            .revealWholeOnFocus()
             .padding(horizontal = 48.dp)
             .fillMaxWidth()
             .height(250.dp)
@@ -176,7 +181,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.albumRow(vm: AppViewM
     item(key = title) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.M)) {
             SectionTitle(stringResource(title))
-            LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
+            SidewaysRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
                 items(albums.size, key = { albums[it].id }) { index ->
                     val album = albums[index]
                     CoverCard(

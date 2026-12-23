@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { getRatings, RATING_LABELS, sortRatings } from '../../core/modules'
-import { t } from '../../i18n'
+import { getLocale, t } from '../../i18n'
 import { useAsync } from '../useAsync'
 import { useModules } from './ModulesProvider'
 
@@ -16,7 +16,7 @@ function Scores({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }) {
   return (
     <ul className="rise rise-2 mt-3 flex flex-wrap gap-1.5" aria-label={t('Ratings from other sites')}>
       {ratings.map((r) => (
-        <li key={r.source} className="chip" title={r.votes ? t('{count} votes', { count: r.votes.toLocaleString() }) : undefined}>
+        <li key={r.source} className="chip" title={r.votes ? t('{count} votes', { count: r.votes.toLocaleString(getLocale()) }) : undefined}>
           <span className="font-semibold text-white">{r.score}</span>
           <span className="ml-1 text-neutral-300">{RATING_LABELS[r.source]}</span>
         </li>

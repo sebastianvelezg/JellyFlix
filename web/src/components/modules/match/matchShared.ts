@@ -25,9 +25,12 @@ function saveScreens(ids: string[]): void {
 export const markScreen = (id: string): void => saveScreens([id, ...screenRooms().filter((x) => x !== id)])
 export const unmarkScreen = (id: string): void => saveScreens(screenRooms().filter((x) => x !== id))
 
-/** Tells the person something happened in the room: a message in the app, and (when the page is hidden and they allowed it) a notification. */
-export function announce(message: string): void {
-  showToast({ message, duration: 5000 })
+/**
+ * Tells the person something happened in the room: a message in the app, and (when the page is hidden and they allowed it) a notification.
+ * `shown` is for what the room's own page says big at that same moment (the winner, the first card): a message on top would only cover it.
+ */
+export function announce(message: string, { shown = false }: { shown?: boolean } = {}): void {
+  if (!shown || document.hidden) showToast({ message, duration: 5000 })
   try {
     if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(message, { tag: 'jellyflix-match' })
     navigator.vibrate?.(120)

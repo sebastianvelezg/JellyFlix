@@ -17,6 +17,7 @@ import {
   type MatchVote,
 } from '../../../core/modules'
 import { t } from '../../../i18n'
+import { CheckIcon, PlayIcon } from '../../icons'
 import { errorText } from '../../useAsync'
 import { PlayOnButton } from '../../remote/PlayOnButton'
 import type { Navigate } from '../../route'
@@ -34,11 +35,11 @@ const HIDDEN_POLL_MS = 10_000
 /** Says what changed in the room since the last time it was looked at (somebody joined or finished, a new round, a winner). */
 function announceChanges(before: MatchRoomView, next: MatchRoomView): void {
   if (next.phase === 'done' && before.phase !== 'done') {
-    announce(next.winner ? t('It is a match: {title}', { title: next.winner.name }) : next.winnerBy === 'none' ? t('No agreement this time.') : t('It is a match.'))
+    announce(next.winner ? t('It is a match: {title}', { title: next.winner.name }) : next.winnerBy === 'none' ? t('No agreement this time.') : t('It is a match.'), { shown: true })
     return
   }
   if (before.phase === 'lobby' && next.phase === 'swipe') {
-    announce(t('The swiping has started.'))
+    announce(t('The swiping has started.'), { shown: true })
     return
   }
   if (next.round !== before.round && next.phase === 'swipe') {
@@ -46,7 +47,7 @@ function announceChanges(before: MatchRoomView, next: MatchRoomView): void {
     return
   }
   if (next.phase !== before.phase && next.phase === 'pick') {
-    announce(t('Time to choose a favourite.'))
+    announce(t('Time to choose a favourite.'), { shown: true })
     return
   }
   for (const m of next.members) {
@@ -81,6 +82,11 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
   const last = useRef<MatchRoomView | null>(null)
   // Votes sent but not answered yet: their cards stay gone even if an older answer still lists them.
   const pending = useRef(new Map<string, MatchVote>())
+  // The card voted on last, while it can still be taken back; and the one that was, until it is voted on again.
+  const [lastCard, setLastCard] = useState<{ card: MatchCard; round: number } | null>(null)
+  const takenBack = useRef<MatchCard | null>(null)
+  // The votes go one after the other: a vote taken back is only right if it arrives after the first one.
+  const sending = useRef<Promise<unknown>>(Promise.resolve())
 
   const apply = useCallback((next: MatchRoomView) => {
     if (next.version < version.current) return
@@ -88,7 +94,10 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
     const before = last.current
     last.current = next
     if (before) announceChanges(before, next)
-    setView({ ...next, remaining: next.remaining.filter((c) => !pending.current.has(c.id)) })
+    if (before && before.round !== next.round) takenBack.current = null
+    const back = takenBack.current
+    const left = next.remaining.filter((c) => !pending.current.has(c.id) && c.id !== back?.id)
+    setView({ ...next, remaining: back && next.phase === 'swipe' ? [back, ...left] : left })
   }, [])
 
   // The room is asked about again while it is on the screen; an answer of "unchanged" costs nothing.
@@ -114,18 +123,31 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
   }, [client, id, apply])
 
   async function swipe(card: MatchCard, vote: MatchVote) {
+    if (!view) return
+    // The last card ends the turn: there is nothing left to go back to.
+    setLastCard(view.remaining.length > 1 ? { card, round: view.round } : null)
+    if (takenBack.current?.id === card.id) takenBack.current = null
     pending.current.set(card.id, vote)
     setView((v) => (v ? { ...v, remaining: v.remaining.filter((c) => c.id !== card.id), myVotes: { ...v.myVotes, [card.id]: vote } } : v))
     try {
-      const next = await swipeCard(client, id, card.id, vote)
+      const sent = sending.current.then(() => swipeCard(client, id, card.id, vote))
+      sending.current = sent.catch(() => undefined)
+      const next = await sent
       pending.current.delete(card.id)
       apply(next)
     } catch (e) {
       pending.current.delete(card.id)
       setError(errorText(e))
       // The vote did not get through: the card comes back.
-      setView((v) => (v ? { ...v, remaining: [card, ...v.remaining] } : v))
+      setView((v) => (v ? { ...v, remaining: [card, ...v.remaining.filter((c) => c.id !== card.id)] } : v))
     }
+  }
+
+  /** Brings back the card voted on last. Its vote stays with the container until the new one takes its place. */
+  function undo(card: MatchCard) {
+    takenBack.current = card
+    setLastCard(null)
+    setView((v) => (v ? { ...v, remaining: [card, ...v.remaining.filter((c) => c.id !== card.id)] } : v))
   }
 
   async function act(work: () => Promise<MatchRoomView>) {
@@ -165,7 +187,7 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
   if (!view) {
     return error ? (
       <div className="space-y-3 text-center">
-        <p role="alert" className="text-red-300">{error}</p>
+        <p role="alert" className="alert-error">{error}</p>
         <button type="button" className="btn" onClick={onLeave}>
           {t('Back')}
         </button>
@@ -188,26 +210,27 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
   const intro = view.phase === 'swipe' && view.round > 1 && view.round > introDone && view.remaining.length === view.deck.length && view.deck.length > 0
 
   return (
-    <div className={`mx-auto space-y-5 ${screen ? 'max-w-4xl' : 'max-w-xl'}`}>
+    <div className={`mx-auto space-y-5 ${screen ? 'max-w-4xl' : view.phase === 'done' ? 'max-w-3xl' : 'max-w-xl'}`}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="chip">{phones ? t('On phones') : t('On this device')}</span>
-        {phones && (
+        {/* In the lobby the screen has the code right below, next to the QR. */}
+        {phones && !(screen && view.phase === 'lobby') && (
           <span className="text-sm text-neutral-400">
             {t('Code')} <span className="ml-1 font-mono text-base tracking-[.25em] text-white">{view.code}</span>
           </span>
         )}
         <span className="flex-1" />
         {phones && view.phase !== 'done' && view.phase !== 'lobby' && !screen && (
-          <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" aria-pressed={invite} onClick={() => setInvite((on) => !on)}>
+          <button type="button" className="btn-ghost" aria-pressed={invite} onClick={() => setInvite((on) => !on)}>
             {t('Invite')}
           </button>
         )}
         {phones && notifyAsk && (
-          <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => void askNotifications()}>
+          <button type="button" className="btn-ghost" onClick={() => void askNotifications()}>
             {t('Notify me')}
           </button>
         )}
-        <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => void leave()}>
+        <button type="button" className="btn-ghost" onClick={() => void leave()}>
           {screen || !phones ? t('Close the Match') : t('Leave')}
         </button>
       </header>
@@ -221,7 +244,7 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
           ))}
         </p>
       )}
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className="alert-error">{error}</p>}
       {invite && phones && view.phase !== 'done' && <InviteBox code={view.code} />}
 
       {/* ---- the lobby of a Match for phones ---- */}
@@ -246,7 +269,7 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
                 <button type="button" className="btn-primary w-full" disabled={view.members.length === 0} onClick={() => void act(() => startMatch(client, id))}>
                   {view.members.length === 0 ? t('Waiting for people…') : t('Start swiping ({count} in)', { count: view.members.length })}
                 </button>
-                <button type="button" className="btn-ghost text-xs" onClick={() => void voteFromHere()}>
+                <button type="button" className="btn-ghost" onClick={() => void voteFromHere()}>
                   {t('I want to swipe on this device too')}
                 </button>
               </div>
@@ -281,7 +304,13 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
           <>
             <RoundHeader view={view} />
             {view.remaining.length > 0 ? (
-              <SwipeDeck session={session} cards={view.remaining} total={view.deck.length} onVote={(card, vote) => void swipe(card, vote)} />
+              <SwipeDeck
+                session={session}
+                cards={view.remaining}
+                total={view.deck.length}
+                onVote={(card, vote) => void swipe(card, vote)}
+                {...(lastCard?.round === view.round ? { onUndo: () => undo(lastCard.card) } : {})}
+              />
             ) : (
               <WaitingForOthers view={view} text={wait === 'others-to-finish' ? t('Waiting for {names} to finish…', { names: waiting.map((m) => m.name).join(', ') }) : t('Counting the votes…')} />
             )}
@@ -319,7 +348,7 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
       {/* ---- the host can give up on agreeing ---- */}
       {(view.phase === 'swipe' || view.phase === 'pick') && view.hostId === view.me && view.members.length > 0 && (
         <div className="flex justify-center">
-          <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => void act(() => endMatch(client, id))}>
+          <button type="button" className="btn-ghost" onClick={() => void act(() => endMatch(client, id))}>
             {t('We cannot agree: show the closest')}
           </button>
         </div>
@@ -328,7 +357,7 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
       {/* ---- no agreement: the films that came closest ---- */}
       {view.phase === 'done' && !view.winner && view.winnerBy === 'none' && (
         <section aria-label={t('No agreement')} className="space-y-5 text-center">
-          <p className="text-sm font-semibold uppercase tracking-[.25em] text-[var(--color-accent)]">{t('No agreement this time')}</p>
+          <p className="text-lg font-semibold text-[var(--color-accent)]">{t('No agreement this time')}</p>
           <p className="text-sm text-neutral-300">{(view.finalists ?? []).length > 0 ? t('Nobody liked the same film. These came closest:') : t('Nobody liked any film this time.')}</p>
           <ul className="flex flex-wrap justify-center gap-4">
             {(view.finalists ?? []).map((c) => (
@@ -371,44 +400,42 @@ export function MatchRoom({ session, id, go, onLeave }: { session: Session; id: 
 
       {/* ---- the winner ---- */}
       {view.phase === 'done' && view.winner && (
-        <section aria-label={t('The winner')} className="space-y-5 text-center">
-          <p className="text-sm font-semibold uppercase tracking-[.25em] text-[var(--color-accent)]">{view.winnerBy === 'coin' ? t('Chance decided') : t('It is a match')}</p>
-          <div className="glass mx-auto max-w-xs overflow-hidden rounded-2xl shadow-[0_0_70px_var(--glow)]">
-            <Poster session={session} card={view.winner} className="aspect-[2/3] w-full" />
-            <div className="space-y-1 p-4">
-              <h2 className="text-xl font-semibold text-white">{view.winner.name}</h2>
-              <p className="text-sm text-neutral-400">
-                {[view.winner.kind === 'Series' ? t('Series') : null, view.winner.year, view.winner.runtimeMinutes ? t('{minutes} min', { minutes: view.winner.runtimeMinutes }) : null].filter(Boolean).join(' · ')}
+        <section aria-label={t('The winner')} className="space-y-4">
+          <div className="glass grid overflow-hidden rounded-2xl shadow-[0_0_70px_var(--glow)] sm:grid-cols-[16rem_1fr]">
+            <Poster session={session} card={view.winner} className="h-[40dvh] w-full object-top sm:h-full sm:min-h-[24rem]" />
+            <div className="flex flex-col justify-center gap-3 p-5 sm:p-8">
+              <p role="status" className="text-base font-semibold text-[var(--color-accent)]">
+                {view.winnerBy === 'coin' ? t('Chance decided') : t('It is a match')}
               </p>
-            </div>
-          </div>
-          {view.winner.kind === 'Series' ? (
-            <div className="flex justify-center">
-              <button type="button" className="btn-primary" onClick={() => go({ page: 'show', id: view.winner!.id })}>
-                {t('Open the series')}
-              </button>
-            </div>
-          ) : playsHere ? (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button type="button" className="btn-primary !px-8 !py-3 text-base" onClick={() => go({ page: 'play', id: view.winner!.id, startOver: false })}>
-                {t('Play here')}
-              </button>
-              <PlayOnButton itemId={view.winner.id} />
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-sm text-neutral-300">{t('The screen where this Match started will play it.')}</p>
-              <div className="flex justify-center">
-                <PlayOnButton itemId={view.winner.id} />
+              <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{view.winner.name}</h2>
+              <p className="text-sm text-neutral-300">
+                {[view.winner.kind === 'Series' ? t('Series') : null, view.winner.year, view.winner.runtimeMinutes ? t('{minutes} min', { minutes: view.winner.runtimeMinutes }) : null, view.winner.genres.join(', ')].filter(Boolean).join(' · ')}
+              </p>
+              {view.winner.overview && <p className="line-clamp-4 text-sm leading-relaxed text-neutral-400">{view.winner.overview}</p>}
+              {view.winner.kind !== 'Series' && !playsHere && <p className="text-sm text-neutral-300">{t('The screen where this Match started will play it.')}</p>}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {view.winner.kind === 'Series' ? (
+                  <button type="button" className="btn-primary" onClick={() => go({ page: 'show', id: view.winner!.id })}>
+                    {t('Open the series')}
+                  </button>
+                ) : (
+                  <>
+                    {playsHere && (
+                      <button type="button" className="btn-primary px-7 py-3 text-base [&>svg]:h-4 [&>svg]:w-4" onClick={() => go({ page: 'play', id: view.winner!.id, startOver: false })}>
+                        <PlayIcon />
+                        {t('Play here')}
+                      </button>
+                    )}
+                    <PlayOnButton itemId={view.winner.id} />
+                  </>
+                )}
+                <button type="button" className="btn" onClick={() => void act(() => playAgain(client, id))}>
+                  {t('Another round')}
+                </button>
               </div>
             </div>
-          )}
-          {view.summary && <MatchSummaryCard summary={view.summary} chance={view.winnerBy === 'coin'} />}
-          <div className="flex justify-center">
-            <button type="button" className="btn" onClick={() => void act(() => playAgain(client, id))}>
-              {t('Another round')}
-            </button>
           </div>
+          {view.summary && <MatchSummaryCard summary={view.summary} chance={view.winnerBy === 'coin'} />}
         </section>
       )}
     </div>
@@ -470,7 +497,7 @@ function ScreenRound({ session, view, title, text }: { session: Session; view: M
       <ul className="flex flex-wrap justify-center gap-2">
         {view.members.map((m) => (
           <li key={m.id} className={`chip ${m.done ? 'chip-accent' : ''}`}>
-            {m.done ? '✓ ' : ''}
+            {m.done && <CheckIcon />}
             {m.name}
           </li>
         ))}
@@ -488,7 +515,7 @@ function WaitingForOthers({ view, text }: { view: MatchRoomView; text: string })
         <ul className="flex flex-wrap justify-center gap-2">
           {view.members.map((m) => (
             <li key={m.id} className={`chip ${m.done ? 'chip-accent' : ''}`}>
-              {m.done ? '✓ ' : ''}
+              {m.done && <CheckIcon />}
               {m.name}
             </li>
           ))}

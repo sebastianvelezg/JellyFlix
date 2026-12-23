@@ -78,9 +78,15 @@ object ChannelPending {
         return array.toString()
     }
 
-    /** A title starts to be watched on a channel. */
-    fun mark(all: Map<String, PendingRestore>, userId: String, itemId: String, resumeMs: Long, runtimeMs: Long, nowMs: Long): Map<String, PendingRestore> {
-        val e = PendingRestore(userId, itemId, resumeMs, runtimeMs, 0, nowMs)
+    /**
+     * A title starts to be watched on a channel, [playedMs] in (a program is joined where it is). Jellyfin is told that place as soon as the
+     * player opens, so it has to be known here too: with 0, leaving before the picture came looked like progress made on another device.
+     *
+     * A title started over on the channel is still waiting for its own place: that one is kept, since [resumeMs] is by now the channel's.
+     */
+    fun mark(all: Map<String, PendingRestore>, userId: String, itemId: String, resumeMs: Long, runtimeMs: Long, nowMs: Long, playedMs: Long = 0): Map<String, PendingRestore> {
+        val waiting = all["$userId|$itemId"]?.takeIf { nowMs - it.atMs < PENDING_STALE_MS }
+        val e = PendingRestore(userId, itemId, waiting?.resumeMs ?: resumeMs, runtimeMs, playedMs, nowMs)
         return all + (e.key to e)
     }
 

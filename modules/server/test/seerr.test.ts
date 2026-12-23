@@ -200,6 +200,8 @@ describe('the Seerr module', () => {
     ])
     const movie = await app.call<SeerrDetail>('GET', '/v1/seerr/title/movie/603', 'tok-ben')
     assert.equal(movie.body.tagline, 'Free your mind.')
+    assert.equal(movie.body.backdropPath, '/matrix-wide.jpg')
+    assert.equal(detailOf({ id: 5, title: 'Film', backdropPath: '/../evil.jpg' }, 'movie')?.backdropPath, undefined)
     assert.equal(movie.body.seasons, undefined)
   })
 

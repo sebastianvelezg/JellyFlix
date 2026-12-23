@@ -122,9 +122,9 @@ fun LibraryScreen(vm: AppViewModel, lib: LibraryState) {
                     landscape = wide,
                     fillWidth = true,
                     onClick = { vm.open(item) },
-                    restoreFocusTo = vm.restoreTarget,
+                    restoreFocusTo = vm.cardToRestore,
                     onRestored = { vm.restoreTarget = null },
-                    onFocused = { vm.lastFocused = it },
+                    onFocused = vm::onCard,
                 )
             }
         }

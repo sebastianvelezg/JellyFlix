@@ -48,6 +48,26 @@ class ChannelPendingTest {
         assertEquals(2_000L, all.getValue("u1|i1").atMs)
     }
 
+    /** A program joined nine minutes in and left before its picture came: Jellyfin has the nine minutes, and they are the channel's. */
+    @Test
+    fun aProgramLeftBeforeItsPictureCameIsPutBackToo() {
+        val joined = 9 * minute
+        val entry = ChannelPending.mark(emptyMap(), "u1", "i1", resumeMs = 0, runtimeMs = 145 * minute, nowMs = 1_000, playedMs = joined).getValue("u1|i1")
+        assertTrue(shouldPutBack(nowMs = joined, previousMs = entry.resumeMs, playedMs = entry.playedMs, runtimeMs = entry.runtimeMs))
+    }
+
+    @Test
+    fun startingTheProgramOverKeepsThePlaceTheTitleHadBeforeTheChannel() {
+        var all = ChannelPending.mark(emptyMap(), "u1", "i1", resumeMs = 23 * minute, runtimeMs = 108 * minute, nowMs = 0, playedMs = 40 * minute)
+        // By now Jellyfin says 40 minutes: where the channel is, not where the viewer was.
+        all = ChannelPending.mark(all, "u1", "i1", resumeMs = 40 * minute, runtimeMs = 108 * minute, nowMs = 60_000)
+        assertEquals(23 * minute, all.getValue("u1|i1").resumeMs)
+        assertEquals(0L, all.getValue("u1|i1").playedMs)
+        // Long after, what was left over says nothing about where the title is today.
+        all = ChannelPending.mark(all, "u1", "i1", resumeMs = 50 * minute, runtimeMs = 108 * minute, nowMs = 60_000 + PENDING_STALE_MS)
+        assertEquals(50 * minute, all.getValue("u1|i1").resumeMs)
+    }
+
     @Test
     fun anEmptyListIsNoText_AndBadTextIsAnEmptyList() {
         assertNull(ChannelPending.encode(emptyMap()))

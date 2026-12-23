@@ -4,14 +4,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.shape.CircleShape
 import android.net.Uri
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
@@ -19,6 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import app.jellyflix.tv.data.splitChannelName
@@ -34,8 +40,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import app.jellyflix.tv.data.speedFor
 import app.jellyflix.tv.data.driftFix
@@ -88,7 +92,6 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import app.jellyflix.tv.ChannelUi
 import app.jellyflix.tv.PlayerCommand
-import app.jellyflix.tv.data.ModuleProgram
 import app.jellyflix.tv.data.isLive
 import app.jellyflix.tv.R
 import app.jellyflix.tv.data.Chapter
@@ -100,7 +103,6 @@ import app.jellyflix.tv.data.Segment
 import app.jellyflix.tv.data.SkipAction
 import app.jellyflix.tv.data.SubtitleBackground
 import app.jellyflix.tv.data.SegmentKind
-import app.jellyflix.tv.data.Track
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
@@ -117,6 +119,20 @@ private const val HIDE_AFTER_MS = 4_000L
 private const val REPORT_EVERY_MS = 10_000L
 /** A converted stream that breaks is asked for again this many times, this long after each failure, before the viewer is told. */
 private const val MAX_RETRIES = 2
+
+/** A wait this long before the picture is more than a slow start: the screen says so, and how to leave. */
+private const val SLOW_START_MS = 12_000L
+
+/** And this long is a video that is not coming (its file or its drive is gone): the screen gives up and says why. */
+private const val GIVE_UP_MS = 75_000L
+
+/** The wait for a video's first picture, over all the ways it is asked for: as it is first, then converted, each with its tries. */
+class FirstWait {
+    val since = SystemClock.elapsedRealtime()
+
+    /** It played: a later stop is a lost connection, not a file that is gone. */
+    var over = false
+}
 private const val RETRY_AFTER_MS = 2_000L
 
 /** What the player asks of the app around it. */
@@ -156,7 +172,7 @@ class PlayerActions(
     val onNextEpisode: () -> Unit,
     val onExit: () -> Unit,
     /** The video failed for good (the converted stream broke and retrying did not help): say so, and leave. */
-    val onFailed: () -> Unit = onExit,
+    val onFailed: (started: Boolean) -> Unit = { onExit() },
     /** A live channel: change to the one before (-1) or after (+1) this one. */
     val onChannelStep: (Int) -> Unit = {},
     /** A live channel: the names of the channels before and after it, for the hint that says what up and down do. */
@@ -194,6 +210,7 @@ fun PlayerScreen(
     settings: TvSettings,
     insetX: Dp,
     insetY: Dp,
+    firstWait: FirstWait,
     commands: Flow<PlayerCommand>,
     actions: PlayerActions,
 ) {
@@ -289,7 +306,10 @@ fun PlayerScreen(
             osdShown = false
         }
     }
-    val joinShown = osdShown && osd?.joinedMinute != null
+    // The channel being changed to: its name is on the screen from the press, long before its picture.
+    val tuning = channel?.tuning?.invoke()
+    val bannerShown = !controlsVisible && !panelOpen && (tuning != null || (osdShown && osd != null))
+    val joinShown = osdShown && tuning == null && osd?.joinedMinute != null
     // Up and down change channel on a live channel and on a retro TV channel.
     val zap: ((Int) -> Unit)? = when {
         plan.liveStreamId != null -> actions.onChannelStep
@@ -399,7 +419,10 @@ fun PlayerScreen(
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
-                if (isPlaying) retries = 0
+                if (isPlaying) {
+                    retries = 0
+                    firstWait.over = true
+                }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -416,12 +439,12 @@ fun PlayerScreen(
                 app.jellyflix.tv.data.ErrorLog.record("player", error)
                 if (!plan.transcoding) {
                     actions.onFallback(now())
-                } else if (retries < MAX_RETRIES) {
+                } else if (retries < if (firstWait.over) MAX_RETRIES else 1) {
                     // A converted stream that breaks (a Wi-Fi hiccup) is asked for again, from where it was, before giving up.
                     retries += 1
                     retryTick += 1
                 } else {
-                    actions.onFailed()
+                    actions.onFailed(firstWait.over)
                 }
             }
         }
@@ -531,7 +554,7 @@ fun PlayerScreen(
         }
     }
 
-    BackHandler {
+    fun goBack() {
         when {
             panelOpen -> panel = Panel.None
             showInfo -> showInfo = false
@@ -539,6 +562,7 @@ fun PlayerScreen(
             else -> actions.onExit()
         }
     }
+    BackHandler { goBack() }
 
     Box(
         modifier = Modifier
@@ -548,6 +572,12 @@ fun PlayerScreen(
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Taken here and not left to the BackHandler: with the remote on a button, Compose spends a first Back on moving the focus
+                // out to this box, and the viewer would have to press it twice.
+                if (event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (event.nativeKeyEvent.repeatCount == 0) goBack()
+                    return@onPreviewKeyEvent true
+                }
                 poke()
                 // These work with or without the controls: chapters on the remote's next and previous keys, Info on its own key.
                 when (event.nativeKeyEvent.keyCode) {
@@ -607,10 +637,28 @@ fun PlayerScreen(
             },
         )
 
+        if (channel != null) AnimatedVisibility(bannerShown, enter = fadeIn(motion(Motion.Fast)), exit = fadeOut(motion(Motion.Slow)), modifier = Modifier.align(Alignment.TopCenter)) {
+            val to = tuning
+            // The button would be left without the remote while the banner fades: the offer goes first.
+            if (to != null) ChannelBanner(to.number, to.name, to.color, to.now, to.next, null, {}, joinFocus)
+            else ChannelBanner(
+                channel.view.number, channel.view.name, channel.view.color, osd?.now ?: channel.view.current, osd?.next ?: channel.view.upNext,
+                osd?.joinedMinute, onStartOver = { osdShown = false; channel.onStartOver() }, joinFocus = joinFocus,
+            )
+        }
+
         // Everything the viewer presses sits inside the screen margin, in case the TV cuts the edges off.
         Box(Modifier.fillMaxSize().padding(horizontal = insetX, vertical = insetY)) {
         // Starting a stream, or waiting for data after a seek: say so instead of leaving a black screen.
         if (buffering) {
+            var slow by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                val waited = if (firstWait.over) 0 else SystemClock.elapsedRealtime() - firstWait.since
+                delay(SLOW_START_MS - waited)
+                slow = true
+                delay(GIVE_UP_MS - maxOf(waited, SLOW_START_MS))
+                if (!firstWait.over) actions.onFailed(false)
+            }
             // A quiet white ring with the title under it, so the wait says what it is waiting for.
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 androidx.compose.material3.CircularProgressIndicator(
@@ -619,11 +667,19 @@ fun PlayerScreen(
                     strokeWidth = 3.dp,
                     modifier = Modifier.size(44.dp),
                 )
-                Text(plan.item.title, fontSize = TypeSize.Body, color = Palette.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!controlsVisible && !bannerShown) Text(plan.item.title, fontSize = TypeSize.Body, color = Palette.TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (slow && !controlsVisible) {
+                    Text(
+                        stringResource(R.string.player_slow),
+                        fontSize = TypeSize.Small,
+                        color = Palette.TextDim,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         }
         if ((askActive != null || nextShown) && !panelOpen) {
-            Pill(
+            TvButton(
                 stringResource(
                     when (askActive?.kind) {
                         SegmentKind.Intro -> R.string.skip_intro
@@ -634,7 +690,9 @@ fun PlayerScreen(
                     },
                 ),
                 onClick = { if (askActive != null) { userSeekTo(askActive.endMs); poke() } else actions.onNextEpisode() },
-                accent = true,
+                icon = R.drawable.ic_skip_next,
+                size = ButtonSize.Large,
+                style = ButtonStyle.Primary,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 48.dp, bottom = if (controlsVisible) 150.dp else 48.dp)
@@ -651,25 +709,17 @@ fun PlayerScreen(
                     .align(Alignment.TopCenter)
                     .padding(top = 8.dp)
                     .fillMaxWidth(0.8f)
-                    .background(if (settings.subtitleBackground == SubtitleBackground.Box) Palette.ScrimStrong else Color(0x66000000), Corners.Small)
+                    .background(if (settings.subtitleBackground == SubtitleBackground.Box) Palette.ScrimStrong else Palette.Scrim, Corners.Small)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
-        if (osdShown && osd != null && !controlsVisible && !panelOpen) {
-            ChannelOsdCard(
-                osd = osd,
-                onStartOver = { osdShown = false; channel?.onStartOver?.invoke() },
-                joinFocus = joinFocus,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp),
-            )
-        }
-        if (channel != null && !panelOpen) {
+        if (channel != null && !panelOpen && !bannerShown) {
             // The number of the channel in a corner, like the logo of a television channel.
             Text(
                 channel.view.number.toString(),
                 fontSize = TypeSize.Headline, letterSpacing = TightTracking,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                color = Color(0x99FFFFFF),
+                fontWeight = FontWeight.Black,
+                color = Color.White.copy(alpha = 0.6f),
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 28.dp),
             )
         }
@@ -747,7 +797,6 @@ fun PlayerScreen(
                     panel = Panel.None
                     controlsVisible = false
                 },
-                onClose = { panel = Panel.None },
             )
             Panel.Chapters -> ChaptersPanel(
                 chapters = chapters,
@@ -757,7 +806,6 @@ fun PlayerScreen(
                     controlsVisible = false
                     userSeekTo(chapter.startMs)
                 },
-                onClose = { panel = Panel.None },
             )
             Panel.Episodes -> EpisodesPanel(
                 current = plan.item,
@@ -768,7 +816,6 @@ fun PlayerScreen(
                     controlsVisible = false
                     if (episode.id != plan.item.id) actions.onPlayEpisode(episode)
                 },
-                onClose = { panel = Panel.None },
             )
             Panel.Guide -> if (channel != null) ChannelGuidePanel(
                 channel = channel,
@@ -778,7 +825,6 @@ fun PlayerScreen(
                     channel.onPick(program)
                 },
                 onAll = channel.onAllChannels,
-                onClose = { panel = Panel.None },
             )
             Panel.Sleep -> SleepPanel(
                 current = actions.sleepTimer,
@@ -787,7 +833,6 @@ fun PlayerScreen(
                     controlsVisible = false
                     actions.onSleep(timer)
                 },
-                onClose = { panel = Panel.None },
             )
             Panel.None -> Unit
         }
@@ -827,11 +872,6 @@ private fun Controls(
 ) {
     // Only the controls follow the clock; the rest of the screen is not redrawn twice a second.
     val position = position()
-    // The name of the round button the remote is on, under its own group: the transport on the left, the rest on the right.
-    var leftHint by remember { mutableStateOf<String?>(null) }
-    var rightHint by remember { mutableStateOf<String?>(null) }
-    val focusLeft: (String?) -> Unit = { leftHint = it }
-    val focusRight: (String?) -> Unit = { rightHint = it }
     Box(Modifier.fillMaxSize()) {
         // No panel: the picture darkens towards the bottom, and the words and buttons sit straight on it.
         Box(
@@ -882,7 +922,7 @@ private fun Controls(
             }
             if (plan.liveStreamId != null) {
                 // A live channel has no length: say so instead of a bar.
-                Text(stringResource(R.string.player_live), fontSize = TypeSize.Small, color = Color.White)
+                LiveTag()
             } else Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BAR_GAP)) {
                 val tabular = TextStyle(fontFeatureSettings = "tnum")
                 Text(formatTime(position), style = tabular, fontSize = TypeSize.Small, color = Color.White, modifier = Modifier.width(TIME_LABEL_WIDTH))
@@ -911,298 +951,48 @@ private fun Controls(
                 }
                 Text(formatTime(duration), style = tabular, fontSize = TypeSize.Small, color = Palette.TextSoft, textAlign = TextAlign.End, modifier = Modifier.width(TIME_LABEL_WIDTH))
             }
-            if (channel != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill(
+            // The transport on the left (back, play, forward), the rest on the right, all round buttons; the name of the one the remote is on
+            // shows under it.
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val live = plan.liveStreamId != null
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (channel != null) ActionIcon(R.drawable.ic_skip_previous, stringResource(R.string.modules_player_previous), channel.onPrevious)
+                    if (channel != null) ActionIcon(R.drawable.ic_replay, stringResource(R.string.modules_player_start_over), channel.onStartOver)
+                    if (channel == null && !live) ActionIcon(R.drawable.ic_replay, stringResource(R.string.player_back_10), onBack, badge = "10")
+                    ActionIcon(
+                        if (playing) R.drawable.ic_pause else R.drawable.ic_play,
                         stringResource(if (playing) R.string.player_pause else R.string.player_play),
-                        onClick = onTogglePlay,
+                        onTogglePlay,
+                        primary = true,
+                        diameter = 60.dp,
                         modifier = Modifier.focusRequester(playPause),
                     )
-                    Pill(stringResource(R.string.modules_player_previous), onClick = channel.onPrevious)
-                    Pill(stringResource(R.string.modules_player_start_over), onClick = channel.onStartOver)
-                    Pill(stringResource(R.string.modules_player_next), onClick = channel.onNext)
-                    if (!isLive(channel.behindSeconds(position))) Pill(stringResource(R.string.modules_player_go_live), onClick = channel.onLive, accent = true)
-                    Pill(stringResource(R.string.modules_player_channel_down), onClick = { channel.onStep(-1) })
-                    Pill(stringResource(R.string.modules_player_channel_up), onClick = { channel.onStep(1) })
-                    Pill(stringResource(R.string.modules_player_guide), onClick = onGuide)
-                    Pill(stringResource(R.string.player_audio_subtitles), onClick = onTracks)
-                    if (chapters.size > 1) Pill(stringResource(R.string.player_chapters), onClick = onChapters)
-                    Pill(stringResource(R.string.player_info), onClick = onInfo, selected = showInfo)
-                }
-            } else {
-                // The transport in the middle of the left (back, play, forward), the rest as round buttons on the right; the name of the
-                // one the remote is on shows under the row.
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        val live = plan.liveStreamId != null
-                        if (!live) ActionIcon(R.drawable.ic_replay, stringResource(R.string.player_back_10), onBack, focusLeft, badge = "10")
-                        ActionIcon(
-                            if (playing) R.drawable.ic_pause else R.drawable.ic_play,
-                            stringResource(if (playing) R.string.player_pause else R.string.player_play),
-                            onTogglePlay,
-                            focusLeft,
-                            primary = true,
-                            diameter = 60.dp,
-                            modifier = Modifier.focusRequester(playPause),
+                    if (channel == null && !live) ActionIcon(R.drawable.ic_replay, stringResource(R.string.player_forward_10), onForward, badge = "10", mirrored = true)
+                    if (channel != null) {
+                        ActionIcon(R.drawable.ic_skip_next, stringResource(R.string.modules_player_next), channel.onNext)
+                        // Pressed, it goes away with its reason: the remote goes back to the play button first.
+                        if (!isLive(channel.behindSeconds(position))) ActionIcon(
+                            R.drawable.ic_live, stringResource(R.string.modules_player_go_live), { playPause.requestFocus(); channel.onLive() },
                         )
-                        if (!live) ActionIcon(R.drawable.ic_replay, stringResource(R.string.player_forward_10), onForward, focusLeft, badge = "10", mirrored = true)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        ActionIcon(R.drawable.ic_subtitles, stringResource(R.string.player_audio_subtitles), onTracks, focusRight)
-                        if (chapters.size > 1) ActionIcon(R.drawable.ic_chapters, stringResource(R.string.player_chapters), onChapters, focusRight)
-                        if (plan.liveStreamId == null) ActionIcon(R.drawable.ic_timer, stringResource(R.string.player_sleep), onSleep, focusRight)
-                        if (onEpisodes != null) ActionIcon(R.drawable.ic_episodes, stringResource(R.string.player_episodes), onEpisodes, focusRight)
-                        ActionIcon(R.drawable.ic_info, stringResource(R.string.player_info), onInfo, focusRight, on = showInfo)
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(20.dp)) {
-                    Text(leftHint.orEmpty(), fontSize = TypeSize.Small, color = Palette.TextSoft)
-                    Spacer(Modifier.weight(1f))
-                    Text(rightHint.orEmpty(), fontSize = TypeSize.Small, color = Palette.TextSoft)
-                }
-            }
-        }
-    }
-}
-
-/** "5 min", "1 h 05 min": a distance in time, from a number of seconds. */
-@Composable
-private fun spanText(seconds: Long): String {
-    val minutes = (kotlin.math.abs(seconds) / 60).coerceAtLeast(1)
-    return if (minutes < 60) stringResource(R.string.modules_minutes, minutes.toInt()) else "${minutes / 60} h ${"%02d".format(minutes % 60)} min"
-}
-
-/** The line a retro TV channel adds to the controls: its number and name, whether the viewer is live, what is on and what comes next. */
-@Composable
-private fun ChannelInfo(channel: ChannelUi, positionMs: Long) {
-    val view = channel.view
-    val current = view.current
-    val behind = channel.behindSeconds(positionMs)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ChannelBadge(view.number, view.color, size = 34.dp)
-            Text(view.name, fontSize = TypeSize.Lead, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White)
-            val live = isLive(behind)
-            Text(
-                if (live) stringResource(R.string.player_live) else stringResource(if (behind > 0) R.string.modules_behind else R.string.modules_ahead, spanText(behind)),
-                fontSize = TypeSize.Small,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                color = Color.White,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (live) Color(0xFFDC2626) else Color(0x40FFFFFF))
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            view.upNext?.let {
-                Text(stringResource(R.string.modules_next_at, clockOf(it.start), it.shownTitle()), fontSize = TypeSize.Small, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.45f), textAlign = TextAlign.End)
-            }
-        }
-        if (current != null) {
-            Text(current.title, fontSize = TypeSize.Headline, letterSpacing = TightTracking, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(current.subtitle, "${clockOf(current.start)} – ${clockOf(current.end)}").joinToString(" · "),
-                fontSize = TypeSize.Body, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** What a television shows for a moment when the program changes: what is on now and what comes next, and, when the viewer joined late, an offer to start over. */
-@Composable
-private fun ChannelOsdCard(osd: app.jellyflix.tv.ChannelOsdState, onStartOver: () -> Unit, joinFocus: FocusRequester, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .width(720.dp)
-            .clip(Corners.Panel)
-            .background(Color(0xB3101418))
-            .border(1.dp, Palette.Line, Corners.Panel)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.modules_osd_now), fontSize = TypeSize.Tiny, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFDC2626)).padding(horizontal = 8.dp, vertical = 3.dp))
-            Text(osd.now.shownTitle(), fontSize = TypeSize.Title, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        osd.next?.let {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.modules_osd_next), fontSize = TypeSize.Tiny, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xCCFFFFFF), modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Palette.Line).padding(horizontal = 8.dp, vertical = 3.dp))
-                Text("${clockOf(it.start)}  ${it.shownTitle()}", fontSize = TypeSize.Lead, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        osd.joinedMinute?.let { minute ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
-                Text(stringResource(R.string.modules_joined_minute, minute), fontSize = TypeSize.Body, color = Color.White)
-                Pill(stringResource(R.string.modules_start_beginning), onClick = onStartOver, accent = true, modifier = Modifier.focusRequester(joinFocus))
-            }
-        }
-    }
-}
-
-/** The guide of the channel being watched, over the picture: what was on, what is on and what comes next. Picking a program goes to it. */
-@Composable
-private fun ChannelGuidePanel(channel: ChannelUi, onPick: (ModuleProgram) -> Unit, onAll: () -> Unit, onClose: () -> Unit) {
-    val view = channel.view
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { channel.loadGuide() }
-    val live = channel.liveSeconds()
-    val liveStart = view.programs.firstOrNull { it.start <= live && live < it.end }?.start
-    val shown = view.programs.filter { liveStart == null || it.start >= liveStart - 3 * 3600 }
-    LaunchedEffect(shown.size) { first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(620.dp)
-                .fillMaxHeight()
-                .background(Palette.Surface.copy(alpha = 0.95f))
-                .verticalScroll(rememberScrollState())
-                .padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(stringResource(R.string.modules_guide_title, view.name), fontSize = TypeSize.Title, color = Color.White)
-            shown.forEach { program ->
-                val isLiveNow = program.start == liveStart
-                val viewing = program.start == view.currentStart
-                val mark = when {
-                    isLiveNow -> "  ·  " + stringResource(R.string.modules_guide_live)
-                    viewing -> "  ·  " + stringResource(R.string.modules_guide_watching)
-                    else -> ""
-                }
-                TrackPill(
-                    "${clockOf(program.start)}  ${program.shownTitle()}$mark",
-                    selected = viewing,
-                    onClick = { onPick(program) },
-                    modifier = if (viewing || (isLiveNow && view.programs.none { it.start == view.currentStart })) Modifier.focusRequester(first) else Modifier,
-                )
-            }
-            Pill(stringResource(R.string.modules_player_all_channels), onClick = onAll, modifier = Modifier.padding(top = 16.dp))
-            Pill(stringResource(R.string.player_close), onClick = onClose)
-        }
-    }
-}
-
-/** Audio and subtitle choices. Picking one asks the server for a stream with it and carries on from the same moment. */
-@Composable
-private fun TracksPanel(
-    plan: PlaybackPlan,
-    onChoose: (audio: Int?, subtitle: Int?) -> Unit,
-    onSearch: () -> Unit,
-    second: app.jellyflix.tv.data.Track?,
-    secondAllowed: Boolean,
-    onSecond: (app.jellyflix.tv.data.Track?) -> Unit,
-    onClose: () -> Unit,
-) {
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(520.dp)
-                .fillMaxHeight()
-                .background(Palette.Surface.copy(alpha = 0.95f))
-                .verticalScroll(rememberScrollState())
-                .padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(stringResource(R.string.player_audio), fontSize = TypeSize.Title, color = Color.White)
-            plan.audioTracks.forEachIndexed { i, track ->
-                TrackPill(
-                    track.label,
-                    selected = track.index == plan.audioIndex,
-                    onClick = { onChoose(track.index, null) },
-                    modifier = if (track.index == plan.audioIndex || (plan.audioIndex == null && i == 0)) Modifier.focusRequester(first) else Modifier,
-                )
-            }
-            Text(stringResource(R.string.player_subtitles), fontSize = TypeSize.Title, color = Color.White, modifier = Modifier.padding(top = 16.dp))
-            TrackPill(stringResource(R.string.player_subtitles_off), selected = plan.subtitleIndex == null, onClick = { onChoose(null, -1) })
-            plan.subtitleTracks.forEach { track ->
-                TrackPill(track.label, selected = track.index == plan.subtitleIndex, onClick = { onChoose(null, track.index) })
-            }
-            if (!plan.item.isChannel) Pill(stringResource(R.string.player_subtitles_search), onClick = onSearch)
-            val secondChoices = app.jellyflix.tv.data.secondChoices(plan.subtitleTracks, plan.subtitleIndex)
-            if (plan.subtitleIndex != null && secondChoices.isNotEmpty()) {
-                Text(stringResource(R.string.player_second_subtitle), fontSize = TypeSize.Title, color = Color.White, modifier = Modifier.padding(top = 16.dp))
-                if (!secondAllowed) {
-                    Text(stringResource(R.string.player_second_styled), fontSize = TypeSize.Body, color = Palette.TextDim)
-                } else {
-                    TrackPill(stringResource(R.string.player_subtitles_off), selected = second == null, onClick = { onSecond(null) })
-                    secondChoices.forEach { track -> TrackPill(track.label, selected = track.index == second?.index, onClick = { onSecond(track) }) }
-                }
-            }
-            Pill(stringResource(R.string.player_close), onClick = onClose, modifier = Modifier.padding(top = 16.dp))
-        }
-    }
-}
-
-/** The series' seasons as a row of buttons, and the episodes of the chosen season below: picking one plays it in place of this one. */
-@Composable
-private fun EpisodesPanel(
-    current: MediaItem,
-    loadSeasons: suspend () -> List<MediaItem>,
-    loadEpisodes: suspend (java.util.UUID) -> List<MediaItem>,
-    onChoose: (MediaItem) -> Unit,
-    onClose: () -> Unit,
-) {
-    val first = remember { FocusRequester() }
-    var seasons by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-    var seasonId by remember { mutableStateOf(current.seasonId) }
-    var episodes by remember { mutableStateOf<List<MediaItem>?>(null) }
-    LaunchedEffect(current.id) {
-        seasons = loadSeasons()
-        if (seasonId == null) seasonId = seasons.firstOrNull { it.seasonNumber == current.seasonNumber }?.id ?: seasons.firstOrNull()?.id
-    }
-    LaunchedEffect(seasonId) {
-        val id = seasonId ?: return@LaunchedEffect
-        episodes = null
-        episodes = loadEpisodes(id)
-    }
-    // The focus goes to the episode on, once the list is there.
-    LaunchedEffect(episodes) { if (episodes != null) first.requestFocusSoon() }
-    Box(Modifier.fillMaxSize().background(Palette.Scrim)) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(520.dp)
-                .fillMaxHeight()
-                .background(Palette.Surface.copy(alpha = 0.95f))
-                .verticalScroll(rememberScrollState())
-                .padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(current.title, fontSize = TypeSize.Title, color = Color.White)
-            if (seasons.size > 1) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    seasons.forEach { season ->
-                        Pill(season.name, onClick = { seasonId = season.id }, selected = season.id == seasonId)
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (channel != null) {
+                        ActionIcon(R.drawable.ic_chevron_down, stringResource(R.string.modules_player_channel_down), { channel.onStep(-1) })
+                        ActionIcon(R.drawable.ic_chevron_up, stringResource(R.string.modules_player_channel_up), { channel.onStep(1) })
+                        ActionIcon(R.drawable.ic_guide, stringResource(R.string.modules_player_guide), onGuide)
                     }
+                    ActionIcon(R.drawable.ic_subtitles, stringResource(R.string.player_audio_subtitles), onTracks)
+                    if (chapters.size > 1) ActionIcon(R.drawable.ic_chapters, stringResource(R.string.player_chapters), onChapters)
+                    if (channel == null && !live) ActionIcon(R.drawable.ic_timer, stringResource(R.string.player_sleep), onSleep)
+                    if (channel == null && onEpisodes != null) ActionIcon(R.drawable.ic_episodes, stringResource(R.string.player_episodes), onEpisodes)
+                    ActionIcon(R.drawable.ic_info, stringResource(R.string.player_info), onInfo, on = showInfo)
                 }
             }
-            val list = episodes
-            if (list == null) {
-                Text(stringResource(R.string.loading), fontSize = TypeSize.Body, color = Palette.TextDim)
-            } else {
-                list.forEachIndexed { i, episode ->
-                    val label = listOfNotNull(episode.episodeNumber?.let { "E$it" }, episode.name).joinToString(" · ") + if (episode.played) "  ✓" else ""
-                    val isCurrent = episode.id == current.id
-                    TrackPill(
-                        label,
-                        selected = isCurrent,
-                        onClick = { onChoose(episode) },
-                        modifier = if (isCurrent || (i == 0 && list.none { it.id == current.id })) Modifier.focusRequester(first) else Modifier,
-                    )
-                }
-            }
-            Pill(stringResource(R.string.player_close), onClick = onClose, modifier = Modifier.padding(top = 16.dp))
+            Spacer(Modifier.height(20.dp))
         }
     }
-}
-
-@Composable
-private fun TrackPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Pill(text = (if (selected) "✓ " else "") + label, onClick = onClick, modifier = modifier, selected = selected)
 }
 
 private fun app.jellyflix.tv.data.MediaItem.isEpisodeLike() =

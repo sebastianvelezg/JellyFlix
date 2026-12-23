@@ -38,6 +38,8 @@ import androidx.tv.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import app.jellyflix.tv.AppViewModel
 import app.jellyflix.tv.R
+import app.jellyflix.tv.data.MediaItem
 import org.jellyfin.sdk.model.api.BaseItemKind
 
 /** One search box and the results in rows: movies and series, collections, albums and artists. */
@@ -73,6 +76,12 @@ fun SearchScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.L)) {
         // The box: a quiet field with the search mark in front and, on a TV that can listen, the microphone inside it on the right.
         var editing by remember { mutableStateOf(false) }
+        // From the box to the first thing found, and not to the one that happens to be under the middle of the box.
+        val found = remember { FocusRequester() }
+        fun toResults(): Boolean {
+            keyboard?.hide()
+            return runCatching { found.requestFocus() }.getOrDefault(false) || focusManager.moveFocus(FocusDirection.Down)
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -95,8 +104,7 @@ fun SearchScreen(vm: AppViewModel) {
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 // The keyboard's Search key closes it (it covers half of the results) and moves on to the results.
                 keyboardActions = KeyboardActions(onSearch = {
-                    keyboard?.hide()
-                    focusManager.moveFocus(FocusDirection.Down)
+                    toResults()
                 }),
                 decorationBox = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
@@ -105,12 +113,13 @@ fun SearchScreen(vm: AppViewModel) {
                     }
                 },
                 modifier = Modifier.weight(1f).focusRequester(vm.contentEntry)
+                    // While a page closes, the result it was opened from takes the remote back; passing over the field would open the keyboard.
+                    .focusProperties { canFocus = vm.cardToRestore == null }
                     .onFocusChanged { editing = it.isFocused }
                     // Down on the remote goes to the results even while the text field is active (it would otherwise keep the key).
                     .onPreviewKeyEvent { event ->
                         if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) {
-                            keyboard?.hide()
-                            focusManager.moveFocus(FocusDirection.Down)
+                            toResults()
                         } else {
                             false
                         }
@@ -130,35 +139,35 @@ fun SearchScreen(vm: AppViewModel) {
             titles.isEmpty() && collections.isEmpty() && videos.isEmpty() && books.isEmpty() && albums.isEmpty() && artists.isEmpty() ->
                 Hint(stringResource(R.string.search_none, vm.query.trim()))
             else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().focusRequester(found),
                 contentPadding = PaddingValues(bottom = Space.XXXL),
                 verticalArrangement = Arrangement.spacedBy(Space.XL),
             ) {
                 if (titles.isNotEmpty()) item {
                     Section(stringResource(R.string.search_titles), titles.size) {
-                        items(titles.size, key = { titles[it].id }) { i -> MediaCard(titles[i], landscape = false, onClick = { vm.open(titles[i]) }) }
+                        items(titles.size, key = { titles[it].id }) { i -> FoundTitle(vm, titles[i], landscape = false) }
                     }
                 }
                 if (collections.isNotEmpty()) item {
                     Section(stringResource(R.string.search_collections), collections.size) {
-                        items(collections.size, key = { collections[it].id }) { i -> MediaCard(collections[i], landscape = false, onClick = { vm.open(collections[i]) }) }
+                        items(collections.size, key = { collections[it].id }) { i -> FoundTitle(vm, collections[i], landscape = false) }
                     }
                 }
                 if (videos.isNotEmpty()) item {
                     Section(stringResource(R.string.search_music_videos), videos.size) {
-                        items(videos.size, key = { videos[it].id }) { i -> MediaCard(videos[i], landscape = true, onClick = { vm.open(videos[i]) }) }
+                        items(videos.size, key = { videos[it].id }) { i -> FoundTitle(vm, videos[i], landscape = true) }
                     }
                 }
                 if (books.isNotEmpty()) item {
                     Section(stringResource(R.string.search_books), books.size) {
-                        items(books.size, key = { books[it].id }) { i -> MediaCard(books[i], landscape = false, onClick = { vm.open(books[i]) }) }
+                        items(books.size, key = { books[it].id }) { i -> FoundTitle(vm, books[i], landscape = false) }
                     }
                 }
                 if (albums.isNotEmpty()) item {
                     Section(stringResource(R.string.search_albums), albums.size) {
                         items(albums.size, key = { albums[it].id }) { i ->
                             val a = albums[i]
-                            CoverCard(a.id, a.name, a.artist, a.coverUrl, onClick = { vm.openAlbum(a) })
+                            CoverCard(a.id, a.name, a.artist, a.coverUrl, onClick = { vm.openAlbum(a) }, restoreFocusTo = vm.cardToRestore, onRestored = { vm.restoreTarget = null }, onFocused = vm::onCard)
                         }
                     }
                 }
@@ -166,13 +175,25 @@ fun SearchScreen(vm: AppViewModel) {
                     Section(stringResource(R.string.search_artists), artists.size) {
                         items(artists.size, key = { artists[it].id }) { i ->
                             val a = artists[i]
-                            CoverCard(a.id, a.name, null, a.imageUrl, onClick = { vm.openArtist(a) }, round = true)
+                            CoverCard(a.id, a.name, null, a.imageUrl, onClick = { vm.openArtist(a) }, round = true, restoreFocusTo = vm.cardToRestore, onRestored = { vm.restoreTarget = null }, onFocused = vm::onCard)
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun FoundTitle(vm: AppViewModel, item: MediaItem, landscape: Boolean) {
+    MediaCard(
+        item = item,
+        landscape = landscape,
+        onClick = { vm.open(item) },
+        restoreFocusTo = vm.cardToRestore,
+        onRestored = { vm.restoreTarget = null },
+        onFocused = vm::onCard,
+    )
 }
 
 @Composable

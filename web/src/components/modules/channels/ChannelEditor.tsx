@@ -15,7 +15,8 @@ import {
   type RuleSource,
   type TimeBlock,
 } from '../../../core/modules'
-import { t } from '../../../i18n'
+import { getLocale, t } from '../../../i18n'
+import { CloseIcon } from '../../icons'
 import { errorText, useAsync } from '../../useAsync'
 import { useModulesClient } from '../ModulesProvider'
 import { ChannelLogo } from './ChannelBits'
@@ -58,8 +59,8 @@ const LENGTHS = [
   { minutes: 180, label: '3 hours' },
 ]
 
-const weekday = (day: number): string => new Date(2024, 0, 7 + day).toLocaleDateString(undefined, { weekday: 'short' })
-const timeOf = (seconds: number): string => new Date(seconds * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+const weekday = (day: number): string => new Date(2024, 0, 7 + day).toLocaleDateString(getLocale(), { weekday: 'short' })
+const timeOf = (seconds: number): string => new Date(seconds * 1000).toLocaleString(getLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })
 
 /** Creating and editing a channel: what it shows, in what order, and (for a weekly grid) the stretches of the week. */
 export function ChannelEditor({ session, channel, onDone, onCancel }: { session: Session; channel: Channel | null; onDone: () => void; onCancel: () => void }) {
@@ -225,7 +226,7 @@ export function ChannelEditor({ session, channel, onDone, onCancel }: { session:
           <span className="mt-1 block text-xs text-neutral-500">{t('Longer films and episodes are left out of the schedule. If nothing is short enough, the limit is ignored.')}</span>
         </label>
         <label className="flex items-center gap-2 text-sm text-neutral-300 sm:col-span-2">
-          <input type="checkbox" checked={def.enabled} onChange={(e) => set('enabled', e.target.checked)} />
+          <input type="checkbox" className="check" checked={def.enabled} onChange={(e) => set('enabled', e.target.checked)} />
           {t('The channel is on')}
         </label>
       </div>
@@ -255,7 +256,7 @@ export function ChannelEditor({ session, channel, onDone, onCancel }: { session:
         </section>
       )}
 
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className="alert-error">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn-primary" disabled={busy || !def.name.trim() || def.sources.length === 0}>
           {busy ? t('Working…') : t('Save channel')}
@@ -337,8 +338,8 @@ function Sources({ session, sources, onChange }: { session: Session; sources: Ch
           <li key={`${s.kind}-${i}`} className="flex items-center gap-2 rounded-lg bg-white/[.04] px-3 py-1.5 text-sm">
             <span className="truncate text-neutral-100">{s.kind === 'item' ? s.name : describeRule(s)}</span>
             <span className="shrink-0 text-xs text-neutral-500">{s.kind === 'item' ? kindName(s.itemType ?? 'Movie') : t('Rule')}</span>
-            <button type="button" className="btn-ghost ml-auto !px-2 !py-1 text-xs" aria-label={t('Remove {name}', { name: s.name })} onClick={() => onChange(sources.filter((_, j) => j !== i))}>
-              ✕
+            <button type="button" className="btn-ghost ml-auto px-2 py-2" aria-label={t('Remove {name}', { name: s.name })} onClick={() => onChange(sources.filter((_, j) => j !== i))}>
+              <CloseIcon />
             </button>
           </li>
         ))}
@@ -438,7 +439,7 @@ function RuleForm({ onAdd, onCancel }: { onAdd: (rule: RuleSource) => void; onCa
         <div className="mt-1 flex flex-wrap gap-2">
           {state.status === 'ready' &&
             state.data.genres.map((g) => (
-              <label key={g} className={`chip cursor-pointer ${genres.includes(g) ? 'chip-accent' : ''}`}>
+              <label key={g} className="choice">
                 <input type="checkbox" className="sr-only" checked={genres.includes(g)} onChange={() => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]))} />
                 {g}
               </label>
@@ -448,15 +449,15 @@ function RuleForm({ onAdd, onCancel }: { onAdd: (rule: RuleSource) => void; onCa
       </fieldset>
       <div className="flex flex-wrap gap-4 text-sm text-neutral-300">
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={films} onChange={(e) => setFilms(e.target.checked)} />
+          <input type="checkbox" className="check" checked={films} onChange={(e) => setFilms(e.target.checked)} />
           {t('Films')}
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={episodes} onChange={(e) => setEpisodes(e.target.checked)} />
+          <input type="checkbox" className="check" checked={episodes} onChange={(e) => setEpisodes(e.target.checked)} />
           {t('Series episodes')}
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={unwatched} onChange={(e) => setUnwatched(e.target.checked)} />
+          <input type="checkbox" className="check" checked={unwatched} onChange={(e) => setUnwatched(e.target.checked)} />
           {t('Only what I have not watched')}
         </label>
       </div>
@@ -541,19 +542,19 @@ function Blocks({ def, onChange, onZone }: { def: ChannelDef; onChange: (blocks:
             </p>
           )}
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Quick days')}>
-            <button type="button" className="btn-ghost text-xs" onClick={() => update(i, { days: [...EVERY_DAY] })}>
+            <button type="button" className="btn-ghost" onClick={() => update(i, { days: [...EVERY_DAY] })}>
               {t('Every day')}
             </button>
-            <button type="button" className="btn-ghost text-xs" onClick={() => update(i, { days: [...WEEKDAYS] })}>
+            <button type="button" className="btn-ghost" onClick={() => update(i, { days: [...WEEKDAYS] })}>
               {t('Weekdays')}
             </button>
-            <button type="button" className="btn-ghost text-xs" onClick={() => update(i, { days: [...WEEKEND] })}>
+            <button type="button" className="btn-ghost" onClick={() => update(i, { days: [...WEEKEND] })}>
               {t('Weekend')}
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Days')}>
             {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-              <label key={d} className={`chip cursor-pointer ${b.days.includes(d) ? 'chip-accent' : ''}`}>
+              <label key={d} className="choice">
                 <input type="checkbox" className="sr-only" checked={b.days.includes(d)} onChange={() => update(i, { days: toggle(b.days, d) })} />
                 {weekday(d)}
               </label>
@@ -571,13 +572,13 @@ function Blocks({ def, onChange, onZone }: { def: ChannelDef; onChange: (blocks:
           </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Sources of this block')}>
             {def.sources.map((s, si) => (
-              <label key={si} className={`chip cursor-pointer ${b.sources.includes(si) ? 'chip-accent' : ''}`}>
+              <label key={si} className="choice">
                 <input type="checkbox" className="sr-only" checked={b.sources.includes(si)} onChange={() => update(i, { sources: toggle(b.sources, si) })} />
                 {s.name}
               </label>
             ))}
           </div>
-          <button type="button" className="btn-ghost text-xs text-red-300" onClick={() => onChange(def.blocks.filter((_, j) => j !== i))}>
+          <button type="button" className="btn-ghost text-red-300" onClick={() => onChange(def.blocks.filter((_, j) => j !== i))}>
             {t('Remove this block')}
           </button>
         </div>

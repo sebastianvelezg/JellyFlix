@@ -125,7 +125,6 @@
     <string name="live_empty">Esta conta não tem canais. Adicione um sintonizador ou uma lista de canais no Jellyfin e eles aparecerão aqui.</string>
     <string name="live_no_favorites">Você ainda não tem canais favoritos. Mantenha um canal pressionado para adicionar.</string>
     <string name="live_no_info">Sem informações de programação</string>
-    <string name="live_next">A seguir: %1$s, %2$s</string>
     <string name="player_live">AO VIVO</string>
     <string name="nav_books">Livros</string>
     <string name="row_new_books">Livros novos</string>
@@ -203,7 +202,6 @@
     <string name="music_timed_denied">Só um administrador do servidor pode salvar letras</string>
     <string name="music_timed_failed">Não foi possível buscar letras sincronizadas</string>
     <string name="music_up_next">A seguir</string>
-    <string name="music_close">Fechar</string>
     <string name="menu_open">Abrir</string>
     <string name="menu_start_over">Recomeçar</string>
     <string name="menu_mark_watched">Marcar como assistido</string>
@@ -470,7 +468,6 @@
     <string name="stats_open">Suas estatísticas</string>
     <string name="stats_open_note">O que você assistiu, calculado nesta TV.</string>
     <string name="stats_title">Suas estatísticas</string>
-    <string name="stats_back">Voltar</string>
     <string name="stats_note">Calculado nesta TV a partir do que o seu servidor já sabe. Nada é enviado a lugar nenhum.</string>
     <string name="stats_hours">%1$.1f horas assistidas</string>
     <string name="stats_movies">%1$d filmes</string>
@@ -549,18 +546,14 @@
     <string name="modules_subtitle">Extras que funcionam no seu próprio contêiner de módulos. Nada disto muda o resto do app.</string>
     <string name="modules_retro_title">TV retrô</string>
     <string name="modules_retro_text">Canais feitos com a sua própria biblioteca, com guia. Sintonize e já está rodando, no minuto certo.</string>
-    <string name="modules_retro_action">Abrir os canais</string>
     <string name="modules_match_title">Match</string>
-    <string name="modules_match_text">Escolham juntos o que assistir. Esta tela mostra um QR code; cada um desliza filmes no próprio celular, e esta tela reproduz o vencedor.</string>
-    <string name="modules_match_action">Iniciar um Match</string>
+    <string name="modules_match_text">Escolham juntos o que ver. Todos votam nos mesmos filmes, passando este controle ou cada um no seu celular.</string>
     <string name="modules_seerr_title">Seerr</string>
     <string name="modules_seerr_text">Procure filmes e séries que a sua biblioteca ainda não tem e peça-os, com a sua própria conta do Seerr e os seus limites.</string>
-    <string name="modules_seerr_action">Procurar e pedir</string>
     <string name="seerr_search_hint">Procurar um filme ou série</string>
     <string name="seerr_my_requests">Meus pedidos</string>
     <string name="seerr_intro">Digite um título e pressione Pesquisar no teclado.</string>
     <string name="seerr_nothing">Nada encontrado.</string>
-    <string name="seerr_more">Mais resultados</string>
     <string name="seerr_request">Pedir</string>
     <string name="seerr_request_rest">Pedir o resto</string>
     <string name="seerr_requested">Pedido feito: %1$s</string>
@@ -587,7 +580,6 @@
     <string name="modules_program_unavailable">Programa indisponível</string>
     <string name="modules_channel_unavailable">Este canal está exibindo algo que a sua conta não pode assistir agora.</string>
     <string name="modules_nothing_on">Não há nada no ar agora.</string>
-    <string name="modules_next_at">Às %1$s: %2$s</string>
     <string name="modules_working">Trabalhando…</string>
     <string name="modules_player_previous">Anterior</string>
     <string name="modules_player_start_over">Recomeçar</string>
@@ -608,9 +600,8 @@
     <string name="modules_guide_live">Ao vivo</string>
     <string name="modules_guide_watching">Assistindo</string>
     <string name="match_title">O que vamos assistir esta noite?</string>
-    <string name="match_intro">Esta tela mostra um QR code. Cada pessoa entra com o próprio celular e conta, desliza filmes lá, e esta tela reproduz o vencedor.</string>
-    <string name="match_choose">Escolher o que assistir</string>
-    <string name="match_resume">Continuar o Match %1$s</string>
+    <string name="match_intro">Todos votam nos mesmos filmes, e o que agradar a todos passa aqui.</string>
+    <string name="match_resume">Com os celulares, %1$s</string>
     <string name="match_feel">O que você quer assistir?</string>
     <string name="match_genre">Gênero</string>
     <string name="match_decade">Década</string>
@@ -640,8 +631,8 @@
     <string name="match_choosing_title">Escolha o seu favorito</string>
     <string name="match_everybody_swipes">Cada um desliza no próprio celular.</string>
     <string name="match_choosing">Cada um escolhe seu favorito no próprio celular.</string>
-    <string name="match_it_is">É UM MATCH</string>
-    <string name="match_chance">DECIDIDO NA SORTE</string>
+    <string name="match_it_is">Deu match</string>
+    <string name="match_chance">A sorte decidiu</string>
     <string name="match_play">Reproduzir nesta TV</string>
     <string name="match_open_series">Abrir a série</string>
     <string name="match_series">Séries</string>
@@ -660,13 +651,13 @@
     <string name="modules_match_done_title">É um match: %1$s</string>
     <string name="settings_tab_modules">Módulos</string>
     <string name="modules_set_intro">O contêiner de módulos opcional adiciona canais de retro TV e o Match. Deixe o endereço vazio e o app nunca o procura.</string>
-    <string name="modules_set_address">Endereço do contêiner de módulos (por exemplo 192.168.x.x:8097)</string>
-    <string name="modules_set_web">Endereço do app web, para o QR code de um Match (por exemplo 192.168.x.x:8080)</string>
+    <string name="modules_set_address">Endereço do contêiner de módulos</string>
+    <string name="modules_set_web">Endereço do app web, para o QR code de um Match</string>
     <string name="modules_set_save">Salvar e verificar</string>
     <string name="modules_set_use">Usar %1$s</string>
     <string name="modules_set_none">Nenhum endereço definido: o app não procura módulos.</string>
     <string name="modules_set_checking">Verificando…</string>
-    <string name="modules_set_ready">Conectado (versão %1$s). A seção Módulos está na barra superior.</string>
+    <string name="modules_set_ready">Conectado (versão %1$s). A seção Módulos está no menu.</string>
     <string name="modules_set_absent">Nada responde nesse endereço, ou não é um contêiner de módulos.</string>
     <string name="modules_set_incompatible">O contêiner (versão %1$s) e este app não falam a mesma versão. Atualize os dois para a última versão.</string>
 
@@ -727,7 +718,7 @@
     <string name="still_stop">Parar</string>
     <string name="still_stopped">Parou: ninguém respondeu.</string>
     <string name="still_off">Nunca</string>
-    <string name="still_after">Após %1$d títulos seguidos</string>
+    <string name="still_after">%1$d títulos</string>
     <string name="settings_still">Perguntar “Você ainda está assistindo?”</string>
     <string name="settings_still_note">Quando os títulos continuam começando sozinhos, o próximo espera por você e a reprodução para se ninguém responder. Escolher um título você mesmo reinicia a contagem. O timer de dormir está no player.</string>
     <string name="player_sleep">Timer de desligamento</string>
@@ -766,24 +757,18 @@
     <string name="modules_auto_tune_off">Abrir no último canal: não</string>
 
     <!-- Match: no agreement -->
-    <string name="match_no_agreement">SEM ACORDO DESTA VEZ</string>
+    <string name="match_no_agreement">Sem acordo desta vez</string>
     <string name="match_finalists">Ninguém curtiu o mesmo filme. Estes chegaram mais perto:</string>
     <string name="match_no_finalists">Ninguém curtiu nenhum filme desta vez.</string>
     <string name="match_cannot_agree">Não chegamos a um acordo: mostrar os mais próximos</string>
 
     <!-- Match: couch mode -->
     <string name="match_player_n">Jogador %1$d</string>
-    <string name="match_who">Quem joga</string>
-    <string name="match_who_phones">Cada um no seu celular</string>
-    <string name="match_who_couch">%1$d neste sofá</string>
     <string name="match_couch_pass">Passe o controle para %1$s</string>
     <string name="match_couch_turn">Vez %1$d de %2$d. Os outros olham para o lado.</string>
     <string name="match_couch_ready">Estou com o controle</string>
-    <string name="match_couch_turn_of">%1$s – vez %2$d de %3$d</string>
-    <string name="match_couch_left">Faltam %1$d filmes para você</string>
     <string name="match_couch_like">Eu assistiria</string>
     <string name="match_couch_pass_card">Este não</string>
-    <string name="match_couch_choose">Meu favorito</string>
 
     <!-- Finding servers and several servers -->
     <string name="signin_found">Encontrados na sua rede</string>
@@ -794,4 +779,39 @@
     <string name="menu_place_top">No topo</string>
     <string name="ends_at">Termina às %1$s</string>
     <string name="episodes_title">Episódios</string>
+    <string name="modules_match_waiting">Você tem um Match pela metade</string>
+    <string name="match_start_sofa">Com este controle</string>
+    <string name="match_start_sofa_text">Vão passando: cada um vota na sua vez enquanto os outros olham para o lado.</string>
+    <string name="match_start_phones">Com os celulares</string>
+    <string name="match_start_phones_text">Leiam um código nesta tela e todos votam ao mesmo tempo.</string>
+    <string name="match_waiting_title">Continuar de onde pararam</string>
+    <string name="match_resume_sofa">Com este controle, %1$d pessoas</string>
+    <string name="match_people">Quantas pessoas</string>
+    <string name="match_couch_begin">Começar</string>
+    <string name="match_try_again">Tentar de novo</string>
+    <string name="match_couch_place">%1$s: %2$d de %3$d</string>
+    <string name="match_place">%1$d de %2$d</string>
+    <string name="match_undo">Desfazer o último</string>
+    <string name="match_cannot_agree_short">Não chegamos a um acordo</string>
+    <string name="match_couch_pick_text">%1$s, escolha um. Os outros olham para o lado.</string>
+    <string name="guide_watch_channel">Ver %1$s agora</string>
+    <string name="guide_about">Sobre este título</string>
+    <string name="modules_next_at">Às %1$s: %2$s</string>
+    <plurals name="modules_channels_count">
+        <item quantity="one">%1$d canal</item>
+        <item quantity="other">%1$d canais</item>
+        <item quantity="many">%1$d canais</item>
+    </plurals>
+    <string name="music_position">Posição na música</string>
+    <string name="player_slow">Está demorando mais que o normal. Aperte Voltar para sair.</string>
+    <string name="error_play_unopened">O servidor não conseguiu abrir este vídeo. Verifique se o arquivo e o disco ainda estão lá.</string>
+    <string name="music_playing_now">Tocando agora</string>
+    <string name="settings_words_sound">áudio som volume dolby surround</string>
+    <string name="settings_words_picture">vídeo imagem 4K hertz travando largura de banda internet</string>
+    <string name="settings_words_series">séries episódios maratona dormiu</string>
+    <string name="settings_words_menu">menu lateral barra seções abas</string>
+    <string name="settings_words_size">letras fonte grande pequena tamanho</string>
+    <string name="settings_words_lock">senha código bloqueio crianças pais</string>
+    <string name="settings_words_edge">bordas cortado recorte tela</string>
+    <string name="settings_search_hint">Pressione OK e digite uma palavra: legendas, áudio, PIN…</string>
 </resources>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.Composable
@@ -132,10 +133,10 @@ private fun NowOnTvRow(vm: AppViewModel) {
     if (live.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(Space.M)) {
         SectionTitle(stringResource(R.string.row_now_on_tv))
-        SidewaysRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.M)) {
+        SidewaysRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
             items(live.size, key = { live[it].id }) { index ->
                 val channel = live[index]
-                Pill(listOfNotNull(channel.name, channel.now?.title).joinToString(" · "), onClick = { modules.tune(channel) })
+                ChannelCard(vm, channel, channel.now?.let { modules.artOf(it, 480) }.orEmpty(), modules.liveSeconds(), modifier = Modifier.width(272.dp * Posters.scale))
             }
         }
     }
@@ -159,9 +160,9 @@ private fun UpcomingRow(vm: AppViewModel, upcoming: List<UpcomingEpisode>) {
                     // An episode that has not aired has nothing to mark or queue: the menu would only get in the way.
                     onLongClick = open,
                     subtitle = listOfNotNull(code, airsLabel(episode.airsAt)).joinToString(" · ").ifBlank { null },
-                    restoreFocusTo = vm.restoreTarget,
+                    restoreFocusTo = vm.cardToRestore,
                     onRestored = { vm.restoreTarget = null },
-                    onFocused = { vm.lastFocused = it },
+                    onFocused = vm::onCard,
                 )
             }
         }
@@ -193,9 +194,9 @@ private fun PlaylistsRow(vm: AppViewModel, playlists: List<VideoPlaylist>) {
                     subtitle = list.itemCount?.let { titlesLabel(it) },
                     imageUrl = list.imageUrl,
                     onClick = { vm.openVideoPlaylist(list) },
-                    restoreFocusTo = vm.restoreTarget,
+                    restoreFocusTo = vm.cardToRestore,
                     onRestored = { vm.restoreTarget = null },
-                    onFocused = { vm.lastFocused = it },
+                    onFocused = vm::onCard,
                 )
             }
         }
@@ -223,9 +224,9 @@ private fun MediaRow(vm: AppViewModel, title: String, items: List<MediaItem>, la
                     item = item,
                     landscape = wide,
                     onClick = { vm.open(item) },
-                    restoreFocusTo = vm.restoreTarget,
+                    restoreFocusTo = vm.cardToRestore,
                     onRestored = { vm.restoreTarget = null },
-                    onFocused = { vm.lastFocused = it },
+                    onFocused = vm::onCard,
                 )
             }
         }

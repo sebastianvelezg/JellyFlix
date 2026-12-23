@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 
 /** A slow breathing of the blocks inside, 1.2 s each way; still when the TV is set to remove animations. */
 @Composable
-private fun Modifier.breathing(): Modifier {
+internal fun Modifier.breathing(): Modifier {
     if (Motion.reduced) return this
     val transition = rememberInfiniteTransition(label = "skeleton")
     val alpha by transition.animateFloat(

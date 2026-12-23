@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,8 +42,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.jellyflix.tv.AppViewModel
@@ -224,7 +228,7 @@ private fun AddTile(label: String, onClick: () -> Unit) {
                 Modifier.size(112.dp).border(2.dp, Palette.TextDim, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("+", fontSize = TypeSize.Big, letterSpacing = TightTracking, color = Palette.TextDim)
+                Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = Palette.TextDim, modifier = Modifier.size(48.dp))
             }
             Spacer(Modifier.height(10.dp))
             Text(label, fontSize = TypeSize.Lead, maxLines = 2, textAlign = TextAlign.Center)
@@ -325,70 +329,74 @@ fun PinTaskScreen(vm: AppViewModel, task: app.jellyflix.tv.PinTask) {
     }
     val wrongText = stringResource(R.string.pin_wrong)
     val mismatchText = stringResource(R.string.pin_mismatch)
-    Box(Modifier.fillMaxSize().background(Palette.Black)) {
-        PinScreen(
-            title = stringResource(R.string.pin_title, profile.name),
-            subtitle = stringResource(
-                when (step) {
-                    Step.Current -> R.string.pin_current
-                    Step.New -> R.string.pin_new
-                    Step.Confirm -> R.string.pin_confirm
-                },
-            ),
-            note = stringResource(R.string.pin_note),
-            error = if (wait > 0) stringResource(R.string.pin_wait, wait) else error,
-            attempt = attempt,
-            locked = wait > 0 || checking,
-            onCancel = vm::endPinTask,
-            onSubmit = { pin ->
-                attempt += 1
-                when (step) {
-                    Step.Current -> {
-                        checking = true
-                        scope.launch {
-                            try {
-                                when (val result = vm.checkPin(profile.id, pin)) {
-                                    PinResult.Right -> {
-                                        error = null
-                                        if (task == app.jellyflix.tv.PinTask.Remove) {
-                                            vm.setPin(profile.id, null)
-                                            vm.endPinTask()
-                                        } else if (task == app.jellyflix.tv.PinTask.KidsOff) {
-                                            vm.kids.turnOff()
-                                            vm.endPinTask()
-                                        } else if (task == app.jellyflix.tv.PinTask.Switch) {
-                                            vm.endPinTask()
-                                            vm.switchProfile()
-                                        } else {
-                                            step = Step.New
+    // A window of its own: Back closes it (and not the page of Settings under it), the remote cannot leave it for what it covers, and
+    // closing it gives the remote back to the button it was opened from.
+    Dialog(onDismissRequest = vm::endPinTask, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Palette.Black)) {
+            PinScreen(
+                title = stringResource(R.string.pin_title, profile.name),
+                subtitle = stringResource(
+                    when (step) {
+                        Step.Current -> R.string.pin_current
+                        Step.New -> R.string.pin_new
+                        Step.Confirm -> R.string.pin_confirm
+                    },
+                ),
+                note = stringResource(R.string.pin_note),
+                error = if (wait > 0) stringResource(R.string.pin_wait, wait) else error,
+                attempt = attempt,
+                locked = wait > 0 || checking,
+                onCancel = vm::endPinTask,
+                onSubmit = { pin ->
+                    attempt += 1
+                    when (step) {
+                        Step.Current -> {
+                            checking = true
+                            scope.launch {
+                                try {
+                                    when (val result = vm.checkPin(profile.id, pin)) {
+                                        PinResult.Right -> {
+                                            error = null
+                                            if (task == app.jellyflix.tv.PinTask.Remove) {
+                                                vm.setPin(profile.id, null)
+                                                vm.endPinTask()
+                                            } else if (task == app.jellyflix.tv.PinTask.KidsOff) {
+                                                vm.kids.turnOff()
+                                                vm.endPinTask()
+                                            } else if (task == app.jellyflix.tv.PinTask.Switch) {
+                                                vm.endPinTask()
+                                                vm.switchProfile()
+                                            } else {
+                                                step = Step.New
+                                            }
                                         }
+                                        is PinResult.Wrong -> {
+                                            error = wrongText
+                                            wait = result.waitSeconds
+                                        }
+                                        is PinResult.Waiting -> wait = result.seconds
                                     }
-                                    is PinResult.Wrong -> {
-                                        error = wrongText
-                                        wait = result.waitSeconds
-                                    }
-                                    is PinResult.Waiting -> wait = result.seconds
+                                } finally {
+                                    checking = false
                                 }
-                            } finally {
-                                checking = false
                             }
                         }
+                        Step.New -> {
+                            first = pin
+                            error = null
+                            step = Step.Confirm
+                        }
+                        Step.Confirm -> if (pin == first) {
+                            vm.setPin(profile.id, pin)
+                            vm.endPinTask()
+                        } else {
+                            error = mismatchText
+                            step = Step.New
+                        }
                     }
-                    Step.New -> {
-                        first = pin
-                        error = null
-                        step = Step.Confirm
-                    }
-                    Step.Confirm -> if (pin == first) {
-                        vm.setPin(profile.id, pin)
-                        vm.endPinTask()
-                    } else {
-                        error = mismatchText
-                        step = Step.New
-                    }
-                }
-            },
-        )
+                },
+            )
+        }
     }
 }
 
@@ -434,10 +442,10 @@ private fun PinScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(error.orEmpty(), fontSize = TypeSize.Body, color = Color(0xFFFF6B6B), textAlign = TextAlign.Center, modifier = Modifier.height(22.dp))
+        Text(error.orEmpty(), fontSize = TypeSize.Body, color = Palette.Error, textAlign = TextAlign.Center, modifier = Modifier.height(22.dp))
         Spacer(Modifier.height(8.dp))
 
-        val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "OK"))
+        val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(DELETE_KEY, "0", "OK"))
         val delete = stringResource(R.string.pin_delete)
         val ok = stringResource(R.string.pin_ok)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -447,7 +455,7 @@ private fun PinScreen(
                         PadKey(
                             label = key,
                             description = when (key) {
-                                "⌫" -> delete
+                                DELETE_KEY -> delete
                                 "OK" -> ok
                                 else -> key
                             },
@@ -455,7 +463,7 @@ private fun PinScreen(
                             accent = key == "OK" && digits.length >= PIN_MIN_DIGITS,
                         ) {
                             when (key) {
-                                "⌫" -> digits = digits.dropLast(1)
+                                DELETE_KEY -> digits = digits.dropLast(1)
                                 "OK" -> if (digits.length >= PIN_MIN_DIGITS && !locked) onSubmit(digits)
                                 else -> if (digits.length < PIN_MAX_DIGITS) digits += key
                             }
@@ -475,6 +483,9 @@ private fun PinScreen(
     }
 }
 
+/** The key of the pad that takes the last digit back; it shows a picture. */
+private const val DELETE_KEY = "delete"
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun PadKey(label: String, description: String, modifier: Modifier, accent: Boolean, onClick: () -> Unit) {
@@ -491,7 +502,8 @@ private fun PadKey(label: String, description: String, modifier: Modifier, accen
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = TypeSize.Title, fontWeight = FontWeight.Medium)
+            if (label == DELETE_KEY) Icon(painterResource(R.drawable.ic_backspace), contentDescription = null, modifier = Modifier.size(24.dp))
+            else Text(label, fontSize = TypeSize.Title, fontWeight = FontWeight.Medium)
         }
     }
 }

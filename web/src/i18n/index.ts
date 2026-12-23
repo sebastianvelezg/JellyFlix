@@ -44,6 +44,16 @@ export function getLanguage(): Language {
 }
 
 /**
+ * What dates, times and numbers are written with: the language of the app, in the variety the browser is set to when it is the same
+ * language (someone in Colombia reads "3:00 p. m." and someone in Spain "15:00", both in Spanish). Never the browser's own language on its own: a page in
+ * Spanish must not say "Wed".
+ */
+export function getLocale(): string {
+  const preferred = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [])
+  return preferred.find((tag) => tag.toLowerCase().split('-')[0] === current) ?? current
+}
+
+/**
  * Switches the texts to `language`. A dictionary is fetched the first time it is needed, so the promise resolves when the
  * switch has happened (at once when the texts are already here). A download that fails leaves the language as it was.
  */

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -450,11 +451,10 @@ private fun VideoActions(vm: AppViewModel, state: DetailState, playButton: Focus
     val resumable = !isSeries && item.resumeMs > 0
     val versions = item.versions
     val version = state.version ?: versions.firstOrNull()?.id
-    var hint by remember { mutableStateOf<String?>(null) }
-    val focus: (String?) -> Unit = { hint = it }
 
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(Space.M)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
+        // The row may be wider than the column of words over it: a button at its end is never squeezed.
+        Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
             IconTextButton(
                 R.drawable.ic_play,
                 when {
@@ -464,40 +464,38 @@ private fun VideoActions(vm: AppViewModel, state: DetailState, playButton: Focus
                 },
                 onClick = { vm.play(item, mediaSourceId = version) },
                 primary = true,
-                modifier = Modifier.focusRequester(playButton).onFocusChanged { if (it.isFocused) hint = null },
+                modifier = Modifier.focusRequester(playButton),
             )
             if (resumable) {
-                ActionIcon(R.drawable.ic_replay, stringResource(R.string.start_over), { vm.play(item, startMs = 0, mediaSourceId = version) }, focus)
+                ActionIcon(R.drawable.ic_replay, stringResource(R.string.start_over), { vm.play(item, startMs = 0, mediaSourceId = version) })
             }
             if (!isSeries) {
-                ActionIcon(R.drawable.ic_group, stringResource(R.string.together_button), { vm.openTogether(item) }, focus)
+                ActionIcon(R.drawable.ic_group, stringResource(R.string.together_button), { vm.openTogether(item) })
             }
             if (item.localTrailers > 0 || item.youtubeTrailer != null) {
-                ActionIcon(R.drawable.ic_trailer, stringResource(R.string.trailer), { vm.playTrailer(item) }, focus)
+                ActionIcon(R.drawable.ic_trailer, stringResource(R.string.trailer), { vm.playTrailer(item) })
             }
             ActionIcon(
                 if (item.played) R.drawable.ic_check_circle else R.drawable.ic_check,
                 stringResource(if (item.played) R.string.mark_unwatched else R.string.mark_watched),
                 { vm.toggleWatched(state) },
-                focus,
                 on = item.played,
             )
             ActionIcon(
                 if (item.favorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border,
                 stringResource(if (item.favorite) R.string.remove_favorite else R.string.add_favorite),
                 { vm.toggleFavorite(state) },
-                focus,
                 on = item.favorite,
             )
-            ActionIcon(R.drawable.ic_thumb_up, stringResource(R.string.rate_like), { vm.rate(state, true) }, focus, on = item.likes == true)
-            ActionIcon(R.drawable.ic_thumb_down, stringResource(R.string.rate_dislike), { vm.rate(state, false) }, focus, on = item.likes == false)
+            ActionIcon(R.drawable.ic_thumb_up, stringResource(R.string.rate_like), { vm.rate(state, true) }, on = item.likes == true)
+            ActionIcon(R.drawable.ic_thumb_down, stringResource(R.string.rate_dislike), { vm.rate(state, false) }, on = item.likes == false)
             state.collection?.let { collection ->
-                ActionIcon(R.drawable.ic_collection, stringResource(R.string.detail_collection, collection.title), { vm.open(collection) }, focus)
+                ActionIcon(R.drawable.ic_collection, stringResource(R.string.detail_collection, collection.title), { vm.open(collection) })
             }
         }
         if (resumable) item.progress?.let { WatchedBar(it, Modifier.width(220.dp)) }
-        // The name of the round button the remote is on; the line keeps its height so the page does not jump.
-        Text(hint.orEmpty(), fontSize = TypeSize.Small, color = Palette.TextSoft, modifier = Modifier.height(20.dp))
+        // Room for the name of the round button the remote is on.
+        Spacer(Modifier.height(20.dp))
         if (versions.size > 1) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.S)) {
                 Text(stringResource(R.string.version_title), fontSize = TypeSize.Small, color = Palette.TextDim, modifier = Modifier.padding(end = 4.dp))

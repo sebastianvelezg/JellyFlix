@@ -71,4 +71,12 @@ class RatingsTest {
         assertEquals("IMDb 87 · TMDb 82", ratingsLine(list))
         assertNull(ratingsLine(emptyList()))
     }
+
+    @Test
+    fun `the wide picture is taken only when it is a path of the picture site`() {
+        fun detail(path: String) = parseSeerrDetail(JSONObject("""{"mediaType":"movie","id":1,"title":"Up","status":"none","backdropPath":"$path"}"""))!!
+        assertEquals("/abc.jpg", detail("/abc.jpg").backdropPath)
+        assertNull(detail("https://elsewhere.example/abc.jpg").backdropPath)
+        assertNull(detail("/../abc.jpg").backdropPath)
+    }
 }

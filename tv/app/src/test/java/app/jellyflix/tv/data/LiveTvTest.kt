@@ -58,11 +58,12 @@ class LiveTvTest {
     }
 
     @Test
-    fun `what comes next is the first programme that starts later`() {
-        val list = listOf(program(12, 13), program(10, 11), program(11, 12))
-        assertEquals("P11", nextProgram(list, 10 * hour + 5)?.title)
-        assertEquals("P12", nextProgram(list, 11 * hour)?.title)
-        assertNull(nextProgram(list, 12 * hour))
+    fun `the guide takes a programme in seconds, with its episode under the title`() {
+        val epg = program(10, 11).toEpg()
+        assertEquals(10 * hour / 1000, epg.start)
+        assertEquals(11 * hour / 1000, epg.end)
+        assertEquals("P10", epg.title)
+        assertNull(epg.note)
     }
 
     @Test

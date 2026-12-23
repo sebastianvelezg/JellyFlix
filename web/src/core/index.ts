@@ -80,9 +80,11 @@ export {
   getRemoteDevices,
   playOnDevice,
   seekDevice,
+  setDeviceVolume,
   type DeviceKind,
   type RemoteCommand,
   type RemoteDevice,
+  type RemoteNowPlaying,
 } from './remote'
 export {
   announceRemoteControl,
@@ -231,6 +233,7 @@ export {
 } from './subtitleSync'
 export { languageName, pickAudio, pickSubtitle } from './tracks'
 export { PlaybackSession, type DeviceState } from './playbackSession'
+export { stopReported } from './reporting'
 export type { PlayerState } from './reporting'
 export {
   audioChangeRequest,

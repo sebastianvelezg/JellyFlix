@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -151,14 +152,12 @@ private fun tidyGenres(genres: List<String>): List<String> =
         .toList()
 
 /**
- * An audiobook is listened to: Listen first, then the round buttons (start over, listened, favourite) whose name shows under the row.
+ * An audiobook is listened to: Listen first, then the round buttons (start over, listened, favourite) whose name shows under them.
  * A book is read on the web or a phone: marking it read and the favourite, and a line that says where to read it.
  */
 @Composable
 private fun BookButtons(vm: AppViewModel, state: DetailState, first: FocusRequester) {
     val item = state.full
-    var hint by remember { mutableStateOf<String?>(null) }
-    val focus: (String?) -> Unit = { hint = it }
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(Space.M)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
             if (item.isAudiobook) {
@@ -167,14 +166,13 @@ private fun BookButtons(vm: AppViewModel, state: DetailState, first: FocusReques
                     if (item.resumeMs > 0) stringResource(R.string.resume_from, formatTime(item.resumeMs)) else stringResource(R.string.listen),
                     onClick = { vm.listen(item) },
                     primary = true,
-                    modifier = Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) hint = null },
+                    modifier = Modifier.focusRequester(first),
                 )
-                if (item.resumeMs > 0) ActionIcon(R.drawable.ic_replay, stringResource(R.string.start_over), { vm.listen(item, 0) }, focus)
+                if (item.resumeMs > 0) ActionIcon(R.drawable.ic_replay, stringResource(R.string.start_over), { vm.listen(item, 0) })
                 ActionIcon(
                     if (item.played) R.drawable.ic_check_circle else R.drawable.ic_check,
                     stringResource(if (item.played) R.string.mark_not_listened else R.string.mark_listened),
                     { vm.toggleWatched(state) },
-                    focus,
                     on = item.played,
                 )
             } else {
@@ -182,20 +180,19 @@ private fun BookButtons(vm: AppViewModel, state: DetailState, first: FocusReques
                     if (item.played) R.drawable.ic_check_circle else R.drawable.ic_check,
                     stringResource(if (item.played) R.string.mark_book_unread else R.string.mark_book_read),
                     onClick = { vm.toggleWatched(state) },
-                    modifier = Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) hint = null },
+                    modifier = Modifier.focusRequester(first),
                 )
             }
             ActionIcon(
                 if (item.favorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border,
                 stringResource(if (item.favorite) R.string.remove_favorite else R.string.add_favorite),
                 { vm.toggleFavorite(state) },
-                focus,
                 on = item.favorite,
             )
         }
         if (item.resumeMs > 0) item.progress?.let { WatchedBar(it, Modifier.width(220.dp)) }
-        // The name of the round button the remote is on; the line keeps its height so the page does not jump.
-        Text(hint.orEmpty(), fontSize = TypeSize.Small, color = Palette.TextSoft, modifier = Modifier.height(20.dp))
+        // Room for the name of the round button the remote is on.
+        Spacer(Modifier.height(20.dp))
         if (item.isBook) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.M)) {
                 Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = Palette.TextDim, modifier = Modifier.size(20.dp))

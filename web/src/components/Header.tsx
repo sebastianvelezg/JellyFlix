@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import type { Section, Session } from '../core'
-import { AnimeIcon, BookIcon, CloseIcon, FilmIcon, HomeIcon, LiveTvIcon, LogoMark, ModulesIcon, MusicIcon, MusicVideoIcon, SearchIcon, TvIcon, Wordmark } from './icons'
+import { AnimeIcon, BookIcon, CloseIcon, FilmIcon, HomeIcon, LiveTvIcon, LogoMark, ModulesIcon, MusicIcon, MusicVideoIcon, SearchIcon, SignOutIcon, TvIcon, Wordmark } from './icons'
 import { t, tr } from '../i18n'
 import { useAppearance, type NavStyle } from '../platform/web/appearance'
 import { addRecentSearch, clearRecentSearches, readRecentSearches } from '../platform/web/recentSearches'
@@ -84,14 +84,14 @@ function SearchBox({ query, onSearch }: { query: string; onSearch: (text: string
       <label htmlFor="search" className="sr-only">
         {t('Search')}
       </label>
-      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500 transition group-focus-within/search:text-[var(--color-accent)]">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-neutral-400 transition group-focus-within/search:text-[var(--color-accent)]">
         <SearchIcon />
       </span>
       <input
         ref={input}
         id="search"
         type="search"
-        className="field rounded-full bg-black/40 py-2 pl-10 pr-12 backdrop-blur-md pointer-coarse:py-3"
+        className="field text-ellipsis rounded-full bg-black/40 py-2 pl-10 pr-12 backdrop-blur-md pointer-coarse:py-3"
         placeholder={t('Search movies, shows, music')}
         autoComplete="off"
         value={text}
@@ -462,8 +462,8 @@ export function Header({
             </button>
           )}
           {!kids && (
-            <button type="button" className="btn-ghost max-lg:hidden" onClick={onSignOut}>
-              {t('Sign out')}
+            <button type="button" className="btn-ghost px-2.5 py-2.5 text-neutral-400 max-lg:hidden" aria-label={t('Sign out')} title={t('Sign out')} onClick={onSignOut}>
+              <SignOutIcon />
             </button>
           )}
         </div>

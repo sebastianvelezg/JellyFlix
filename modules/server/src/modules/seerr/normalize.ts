@@ -74,7 +74,8 @@ export function detailOf(raw: unknown, type: SeerrMediaType): SeerrDetail | null
   if (!base) return null
   const r = obj(raw)
   const tagline = text(r.tagline, 200)
-  const detail: SeerrDetail = { ...base, ...(tagline ? { tagline } : {}) }
+  const backdropPath = posterOf(r.backdropPath)
+  const detail: SeerrDetail = { ...base, ...(tagline ? { tagline } : {}), ...(backdropPath ? { backdropPath } : {}) }
   if (type === 'tv') {
     const known = new Map<number, SeerrStatus>()
     const info = obj(r.mediaInfo)

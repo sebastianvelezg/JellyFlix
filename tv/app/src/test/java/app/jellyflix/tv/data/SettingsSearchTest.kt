@@ -25,4 +25,21 @@ class SettingsSearchTest {
         assertEquals(emptyList<Int>(), settingsMatches("   ", labels))
         assertEquals(emptyList<Int>(), settingsMatches("zzz", labels))
     }
+
+    @Test
+    fun `the section's name finds its settings too, after those named so themselves`() {
+        val labels = listOf("Size", "Colour", "Text size", "Keep the style of .ass subtitles")
+        val sections = listOf("Subtitles", "Subtitles", "Display", "Subtitles")
+        assertEquals(listOf(3, 0, 1), settingsMatches("subtitles", labels, sections))
+        assertEquals(listOf(0), settingsMatches("subtitles size", labels, sections))
+        assertEquals(emptyList<Int>(), settingsMatches("sound", labels, sections))
+    }
+
+    @Test
+    fun `other words for a setting find it`() {
+        val labels = listOf("Even out the volume", "Text size")
+        val about = listOf("Playback audio sonido", "Display letras")
+        assertEquals(listOf(0), settingsMatches("audio", labels, about))
+        assertEquals(listOf(1), settingsMatches("letras", labels, about))
+    }
 }

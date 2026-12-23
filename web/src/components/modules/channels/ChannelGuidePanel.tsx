@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { channelWindow, liveTime, type ChannelWindow, type Program } from '../../../core/modules'
-import { t } from '../../../i18n'
+import { getLocale, t } from '../../../i18n'
+import { CloseIcon } from '../../icons'
 import { useModulesClient } from '../ModulesProvider'
 import { programTitle } from './programText'
 
-const clock = (seconds: number): string => new Date(seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const clock = (seconds: number): string => new Date(seconds * 1000).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
 
 /** How many programs the panel asks for beyond the live one (the viewer can look about three hours ahead on a channel of films). */
 const AHEAD = 12
@@ -79,11 +80,11 @@ export function ChannelGuidePanel({
           {channel.number}
         </span>
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{channel.name}</h2>
-        <button type="button" className="rounded-full px-2.5 py-1 text-xs text-white/80 hover:bg-white/10 hover:text-white" onClick={onAllChannels}>
+        <button type="button" className="rounded-full px-3 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white" onClick={onAllChannels}>
           {t('All channels')}
         </button>
-        <button type="button" className="rounded-full px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white" aria-label={t('Close the guide')} onClick={onClose}>
-          ✕
+        <button type="button" className="rounded-full p-2.5 text-white/80 hover:bg-white/10 hover:text-white" aria-label={t('Close the guide')} onClick={onClose}>
+          <CloseIcon />
         </button>
       </header>
       <ol ref={list} className="min-h-0 flex-1 overflow-y-auto py-1">
