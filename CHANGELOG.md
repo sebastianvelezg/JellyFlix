@@ -3,7 +3,7 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Jellyflix Web and Jellyflix TV are released together and share one version number.
 
-## [Unreleased]
+## [2.4.0] - 2026-12-23
 
 The new look reaches the parts 2.3.0 left out: Modules, Match, Retro TV and Seerr, on the TV and on the web, and the remote on the web.
 

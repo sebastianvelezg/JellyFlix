@@ -51,6 +51,16 @@ a banner that mixes movies and series, rows that follow what you are watching, a
 
 The full list is in the [changelog](CHANGELOG.md).
 
+### 2.4.0
+
+The new look reaches the rest: Modules, Match, Retro TV and Seerr, on the TV and on the web.
+
+- **Retro TV on the TV** shows what is on every channel as pictures, or a guide by the hour, and leaving a channel no longer fills *Continue watching* with its films.
+- **Match on the TV** asks first how you will vote, with this remote or with your phones; the last vote can be undone, and there is a way out when you cannot agree.
+- **Going back on the TV** returns to the card or button you came from, also at the end of a long row and in Search.
+- **One panel in the TV player** for sound, subtitles, chapters, episodes and the channel guide, and a search in **Settings** that understands other words for the same thing.
+- **On the web,** Modules, Seerr, Wrapped, Library health and the bar that controls another device are redrawn, and dates and numbers follow the language of the app.
+
 ### 2.3.0
 
 A new look for the TV app, made for the sofa. Nothing to relearn: the same sections and settings, drawn better.
